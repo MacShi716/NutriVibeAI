@@ -124,7 +124,7 @@ export type SupplementLog = {
   taken: Record<string, number>;
 };
 
-/** 앱을 연 동안만 동작하는 로컬 알림. 기본값은 모두 꺼짐. */
+/** 기본값은 모두 꺼짐. 웹은 페이지가 열린 동안 안내하고, 폰 앱은 같은 시각을 운영체제 로컬 알림으로 예약한다. */
 export type ReminderSettings = {
   veggieLunch: boolean;
   veggieDinner: boolean;

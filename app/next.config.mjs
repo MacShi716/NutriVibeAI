@@ -1,16 +1,16 @@
 /** @type {import('next').NextConfig} */
 const pages = process.env.GITHUB_PAGES === "true";
+const mobile = process.env.CAPACITOR === "true" && !pages;
 const basePath = "/NutriVibeAI";
 
-/** GitHub Pages 빌드에서만 정적 내보내기. Vercel 백업은 기존 서버 빌드(API 라우트 포함)를 유지한다. */
+/** GitHub Pages만 /NutriVibeAI basePath를 쓴다. Capacitor 앱은 웹뷰 루트에서 같은 정적 내보내기를 연다. */
 const nextConfig = {
   reactStrictMode: true,
-  ...(pages
+  ...(pages || mobile
     ? {
         output: "export",
-        basePath,
-        assetPrefix: basePath,
         trailingSlash: true,
+        ...(pages ? { basePath, assetPrefix: basePath } : {}),
       }
     : {}),
 };

@@ -94,7 +94,11 @@ npm run dev                          # http://localhost:3000
 
 ```powershell
 npm run build        # 生产构建(含 API Route, Vercel 备份用; 先停掉 dev)
-npm run build:pages  # GitHub Pages 静态导出, 产物在 app/out
+npm run build:pages  # GitHub Pages 静态导出, 产物在 app/out, basePath /NutriVibeAI
+npm run build:mobile # 手机壳用的静态导出(无 basePath), 产物仍在 app/out
+npm run cap:sync     # build:mobile 之后同步到 android/ 与 ios/
+npm run android:debug
+npm run android:release
 npm start            # 启动生产服务
 npm run lint         # ESLint
 npx tsc --noEmit     # 类型检查
@@ -172,6 +176,40 @@ python nutrivibe_build\verify_report.py     # 校验页数 / 孤悬标题 / 关�
 | 照片识材 | 有中转则把图片 POST 到中转(`glm-4v-flash`);否则或失败时显示示例食材 | 有服务端密钥时识别照片;没有密钥时同样是示例食材 |
 
 静态站点没有动态路由,菜谱详情是 `/recipes/view/?id=...`,数据仍来自当前浏览器的 localStorage。
+
+## 手机应用(Capacitor)
+
+现有 Next.js 站点打成手机壳,不另写一套产品。GitHub Pages 构建不变(`GITHUB_PAGES=true` 时 `basePath` / `assetPrefix` 仍是 `/NutriVibeAI`)。手机包用 `CAPACITOR=true` 做同一次静态导出,但从 WebView 根路径打开,因此不带这个前缀。
+
+提醒默认仍是关闭。在营养剂页打开「기기 알림」并勾选项目后,应用按设备本地时间登记操作系统本地通知:每天 11:50、17:50,以及周三和周日 18:00。应用在后台或已划掉时也会响。网站上的浏览器通知和页内横幅逻辑保持原样。메밀/荞麦过敏默认仍不勾选。
+
+签名证书、keystore 和 API key 都不进仓库。发布用 APK 的测试密钥由 `app/scripts/android-apk.mjs` 生成在 `app/android/.signing/`(已忽略)。这不是上架密钥;换一台机器或重新生成后,需要先卸载旧的测试包。
+
+Android(本机需要 JDK 21 和 Android SDK,`ANDROID_HOME` 指向 SDK):
+
+```powershell
+cd app
+npm ci
+npm run cap:sync
+npm run android:debug      # app/android/app/build/outputs/apk/debug/app-debug.apk
+npm run android:release    # app/android/app/build/outputs/apk/release/app-release.apk
+```
+
+GitHub Actions 工作流 `.github/workflows/android.yml` 会在 pull request 上构建这两个 APK,并作为 workflow artifact 上传。CI 里的签名密钥每次构建临时生成,不会写入仓库。
+
+Android 会预先登记未来 21 天的精确闹钟,所以应用关掉后仍会响;再次打开应用时补上下一个 21 天。iOS 使用系统日历重复,直到你关掉对应开关。Android 省电模式下,允许在休眠中响起的精确闹钟大约 9 分钟只会触发一次。周三和周日的 17:50 与 18:00 只隔 10 分钟,手机长时间休眠时后一条可能会稍晚几分钟。
+
+iOS 工程用 Swift Package Manager,不需要 CocoaPods。安装到真机需要你自己的 Apple 签名,云端环境没有 Apple Developer 账号。在 Mac 上:
+
+```powershell
+cd app
+npm ci
+npm run build:mobile
+npx cap sync ios
+open ios/App/App.xcodeproj
+```
+
+Xcode 打开后会解析 Swift 包。在 Signing & Capabilities 里选择自己的 Team,再装到手机。不要把证书或描述文件提交进仓库。
 
 ## 已知限制
 

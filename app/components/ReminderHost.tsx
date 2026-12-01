@@ -6,6 +6,7 @@ import { useUi } from "@/components/UiProvider";
 import { format } from "@/i18n/text";
 import type { Messages } from "@/i18n/messages/types";
 import { REMINDERS_EVENT, SUPPLEMENTS_EVENT, storage } from "@/lib/storage";
+import { isNativeApp } from "@/lib/native-reminders";
 import {
   listDueReminders,
   listNotifyCandidates,
@@ -41,7 +42,7 @@ export default function ReminderHost() {
       const due = listDueReminders(settings, storage.getSupplements());
       const state = storage.getReminderState();
       setVisible(due.filter((item) => !state.dismissed.includes(item.id)));
-      if (settings.notify) {
+      if (settings.notify && !isNativeApp()) {
         for (const item of listNotifyCandidates(due)) {
           if (state.notified.includes(item.id)) continue;
           const text = reminderText(item, t);

@@ -567,9 +567,12 @@ export const zh: Messages = {
     groceryBody: "周三和周日傍晚，请查看购物清单里是否还有缺少的食材。",
     supplementTitle: "营养补剂服用时间",
     supplementBody: "到了服用 {name}{dose} 的时间。今天已记录 {taken}/{total} 次。",
+    supplementNativeBody: "到了服用 {name}{dose} 的时间。请在应用中查看今天的记录。",
     settingsTitle: "提醒",
     settingsBody:
       "不会在服务器上预约。使用的是这台设备的本地时间和浏览器通知。请保持应用打开以查看提示条。即使拒绝通知，提示条仍然可用。",
+    settingsBodyNative:
+      "不会在服务器上预约。开启的提醒会按这台设备的本地时间由系统通知送达，即使关闭应用也会响起。即使拒绝通知，打开应用后提示条仍然可用。",
     lunchLabel: "午餐前蔬菜提示",
     lunchHint: "每天上午 11:50（设备本地时间）",
     dinnerLabel: "晚餐前蔬菜提示",
@@ -577,9 +580,16 @@ export const zh: Messages = {
     groceryLabel: "查看购物清单",
     groceryHint: "周三、周日下午 6:00（设备本地时间）",
     notify: "使用浏览器通知",
+    notifyNative: "使用设备通知",
     unsupported: "此浏览器不支持通知。请保持应用打开，将用提示条说明。",
+    unsupportedNative: "此设备无法使用通知。请打开应用，将用提示条说明。",
     denied: "通知已被拒绝。请保持应用打开，将只用提示条说明。",
+    deniedNative: "通知已被拒绝。请在设备设置中允许通知。打开应用后将用提示条说明。",
     allowed: "若允许，会在相应时间前后显示一次系统通知。",
+    allowedNative:
+      "若允许，设备会在设定时间发出通知，应用在后台时也会送达。为了准时送达，Android 可能还会再询问一次精确闹钟权限。",
+    channelName: "用餐与购物提醒",
+    channelDescription: "餐前蔬菜提示和购物清单确认提醒。",
   },
   supplementsPage: {
     title: "营养补剂与提醒",

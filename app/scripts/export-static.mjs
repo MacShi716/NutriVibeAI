@@ -25,7 +25,7 @@ async function restoreApi() {
   await rename(holdDir, apiDir);
 }
 
-async function runBuild() {
+async function runBuild(mobile) {
   const nextBin = path.join(appRoot, "node_modules", "next", "dist", "bin", "next");
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [nextBin, "build"], {
@@ -33,7 +33,9 @@ async function runBuild() {
       stdio: "inherit",
       env: {
         ...process.env,
-        GITHUB_PAGES: "true",
+        // Pages keeps /NutriVibeAI. The phone bundle is served from the WebView root.
+        GITHUB_PAGES: mobile ? "" : "true",
+        CAPACITOR: mobile ? "true" : "",
         NEXT_PUBLIC_STATIC_HOST: "true",
         // Relay URL comes from the environment (GitHub Actions variable). Do not hard-code one.
       },
@@ -44,14 +46,15 @@ async function runBuild() {
 }
 
 async function main() {
+  const mobile = process.argv.includes("mobile");
   if (!(await exists(apiDir))) {
     throw new Error("app/api is missing. Restore the API routes before a static export.");
   }
   await rename(apiDir, holdDir);
   let code = 1;
   try {
-    code = await runBuild();
-    if (code === 0) {
+    code = await runBuild(mobile);
+    if (code === 0 && !mobile) {
       await writeFile(path.join(appRoot, "out", ".nojekyll"), "");
     }
   } finally {

@@ -6,16 +6,26 @@
     "dev": "next dev",
     "build": "next build",
     "build:pages": "node scripts/export-static.mjs",
+    "build:mobile": "node scripts/export-static.mjs mobile",
+    "cap:sync": "npm run build:mobile && cap sync",
+    "android:debug": "node scripts/android-apk.mjs debug",
+    "android:release": "node scripts/android-apk.mjs release",
     "start": "next start",
     "lint": "next lint",
-    "test": "node --import tsx --test i18n/i18n.test.ts lib/recipe-library.test.ts lib/dish-visual.test.ts"
+    "test": "node --import tsx --test i18n/i18n.test.ts lib/recipe-library.test.ts lib/dish-visual.test.ts lib/native-schedule.test.ts"
   },
   "dependencies": {
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/core": "^8.6.3",
+    "@capacitor/local-notifications": "^8.3.1",
     "next": "14.2.15",
     "react": "18.3.1",
     "react-dom": "18.3.1"
   },
   "devDependencies": {
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/cli": "^8.6.3",
+    "@capacitor/ios": "^8.6.3",
     "@types/node": "20.14.15",
     "@types/react": "18.3.5",
     "@types/react-dom": "18.3.0",

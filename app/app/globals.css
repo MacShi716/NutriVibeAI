@@ -623,6 +623,7 @@ html[data-theme="dark"] .nv-page {
   position: relative;
   z-index: 30;
   background-color: var(--nv-chrome);
+  padding-top: env(safe-area-inset-top, 0px);
   -webkit-backdrop-filter: blur(8px) saturate(1.04);
   backdrop-filter: blur(8px) saturate(1.04);
 }
@@ -2671,7 +2672,7 @@ main.mx-auto {
 
 .nv-footer {
   padding-top: var(--gr-space-lg);
-  padding-bottom: var(--gr-space-lg);
+  padding-bottom: calc(var(--gr-space-lg) + env(safe-area-inset-bottom, 0px));
   padding-left: var(--gr-space-md);
   padding-right: var(--gr-space-md);
 }

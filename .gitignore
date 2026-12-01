@@ -37,3 +37,22 @@ __pycache__/
 Thumbs.db
 .vscode/
 .idea/
+
+# Capacitor / Android / iOS. Signing files and build output stay untracked.
+*.keystore
+*.jks
+*.p12
+*.mobileprovision
+app/android/.signing/
+app/android/.gradle/
+app/android/build/
+app/android/app/build/
+app/android/local.properties
+app/android/captures/
+app/android/.idea/
+app/android/app/src/main/assets/public/
+app/ios/App/Pods/
+app/ios/App/build/
+app/ios/DerivedData/
+app/ios/App/App/public/
+app/ios/**/xcuserdata/
