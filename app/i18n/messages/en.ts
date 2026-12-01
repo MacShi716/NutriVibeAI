@@ -575,9 +575,12 @@ export const en: Messages = {
     groceryBody: "On Wednesday and Sunday evening, check the shopping list for ingredients you still need.",
     supplementTitle: "Supplement time",
     supplementBody: "It is time for {name}{dose}. Today {taken}/{total} doses are recorded.",
+    supplementNativeBody: "It is time for {name}{dose}. Check today's record in the app.",
     settingsTitle: "Reminders",
     settingsBody:
       "Nothing is scheduled on a server. This device’s local time and browser notifications are used. Keep the app open to see the banner. If you decline notifications, the banner still works.",
+    settingsBodyNative:
+      "Nothing is scheduled on a server. Enabled reminders are delivered by this device at its local time, even if the app is closed. If you decline notifications, the banner still works when the app is open.",
     lunchLabel: "Vegetables before lunch",
     lunchHint: "Every day at 11:50 (this device’s local time)",
     dinnerLabel: "Vegetables before dinner",
@@ -585,9 +588,16 @@ export const en: Messages = {
     groceryLabel: "Check the shopping list",
     groceryHint: "Wednesday and Sunday at 18:00 (this device’s local time)",
     notify: "Use browser notifications",
+    notifyNative: "Use device notifications",
     unsupported: "This browser does not support notifications. Keep the app open and the banner will show the note.",
+    unsupportedNative: "This device cannot show notifications. Open the app and the banner will show the note.",
     denied: "Notifications are blocked. Keep the app open and only the banner will show the note.",
+    deniedNative: "Notifications are blocked. Allow them in the device settings. Open the app and the banner will show the note.",
     allowed: "If you allow it, one system notification is shown around that time.",
+    allowedNative:
+      "If you allow it, the device notifies you at the set time, even when the app is in the background. Android may also ask once for permission to use exact alarms.",
+    channelName: "Meals and shopping",
+    channelDescription: "Reminders for vegetables before meals and for the shopping list.",
   },
   supplementsPage: {
     title: "Supplements & reminders",

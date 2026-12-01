@@ -597,9 +597,12 @@ export const ko = {
     groceryBody: "수요일과 일요일 저녁, 부족한 식재료가 있는지 쇼핑리스트를 확인해 보세요.",
     supplementTitle: "영양제 복용 시각",
     supplementBody: "{name}{dose}을(를) 복용할 시각입니다. 오늘 {taken}/{total}회 기록되었습니다.",
+    supplementNativeBody: "{name}{dose}을(를) 복용할 시각입니다. 앱에서 오늘 기록을 확인해 주세요.",
     settingsTitle: "알림",
     settingsBody:
       "서버에 예약을 두지 않고, 이 기기의 로컬 시간과 브라우저 알림을 사용합니다. 앱을 열어 두시면 안내 배너가 표시됩니다. 알림을 거부하셔도 배너는 그대로 이용할 수 있습니다.",
+    settingsBodyNative:
+      "서버에 예약을 두지 않습니다. 켜 두신 안내는 이 기기의 로컬 시간에 운영체제 알림으로 전달되며, 앱을 닫아 두셔도 울립니다. 알림을 거부하셔도 앱을 여시면 배너로 안내합니다.",
     lunchLabel: "점심 전 채소 안내",
     lunchHint: "매일 오전 11:50 (기기 로컬 시간)",
     dinnerLabel: "저녁 전 채소 안내",
@@ -607,9 +610,16 @@ export const ko = {
     groceryLabel: "쇼핑리스트 확인",
     groceryHint: "수요일·일요일 오후 6:00 (기기 로컬 시간)",
     notify: "브라우저 알림 사용",
+    notifyNative: "기기 알림 사용",
     unsupported: "이 브라우저는 알림을 지원하지 않습니다. 앱을 열어 두시면 배너로 안내합니다.",
+    unsupportedNative: "이 기기에서 알림을 사용할 수 없습니다. 앱을 여시면 배너로 안내합니다.",
     denied: "알림이 거부되어 있습니다. 앱을 열어 두시면 배너로만 안내합니다.",
+    deniedNative: "알림이 거부되어 있습니다. 기기 설정에서 알림을 허용해 주세요. 앱을 여시면 배너로 안내합니다.",
     allowed: "허용하시면 해당 시각 전후에 시스템 알림을 한 번 보여 드립니다.",
+    allowedNative:
+      "허용하시면 설정한 시각에 기기 알림이 울립니다. 앱이 백그라운드에 있어도 전달됩니다. 정확한 시각을 위해 알람 권한을 한 번 더 요청할 수 있습니다.",
+    channelName: "식사와 장보기 알림",
+    channelDescription: "식사 전 채소 안내와 쇼핑리스트 확인 알림입니다.",
   },
   supplementsPage: {
     title: "영양제·알림",

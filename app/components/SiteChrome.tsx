@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import ExpiryBanner from "@/components/ExpiryBanner";
 import GameToast from "@/components/GameToast";
 import LanguageSelect from "@/components/LanguageSelect";
+import NativeShell from "@/components/NativeShell";
 import ReminderHost from "@/components/ReminderHost";
 import RestrictionBadge from "@/components/RestrictionBadge";
 import ThemeSwitch from "@/components/ThemeSwitch";
@@ -62,6 +63,7 @@ export default function SiteChrome({ children }: { children: React.ReactNode }) 
   return (
     <>
       <VisitTracker />
+      <NativeShell />
       <GameToast />
       <header className="nv-chrome nv-header border-b">
         <div className="mx-auto max-w-4xl px-4 py-3 sm:px-5">
