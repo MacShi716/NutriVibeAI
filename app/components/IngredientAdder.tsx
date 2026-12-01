@@ -49,7 +49,7 @@ export default function IngredientAdder({
               setError("");
             }}
             placeholder={t.ingredient.namePlaceholder}
-            className="mt-1 w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-800"
+            className="nv-field mt-1"
           />
         </label>
         <label className="text-[11px] text-gray-500">
@@ -62,13 +62,13 @@ export default function IngredientAdder({
             }}
             placeholder={t.ingredient.amountPlaceholder}
             data-testid="ingredient-amount"
-            className="mt-1 w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-800"
+            className="nv-field mt-1"
           />
         </label>
         <button
           type="button"
           onClick={() => submit(amount, false)}
-          className="nv-btn self-end rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-brand-700"
+          className="nv-btn min-h-11 self-end rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-brand-700"
         >
           {t.ingredient.add}
         </button>

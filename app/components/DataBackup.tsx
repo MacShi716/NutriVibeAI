@@ -101,7 +101,7 @@ export default function DataBackup() {
           value={code}
           rows={3}
           aria-label={t.backup.codeLabel}
-          className="nv-inset mt-3 w-full rounded-lg p-2 font-mono text-[10px] text-gray-600"
+          className="nv-inset mt-3 w-full rounded-lg p-2 font-mono text-[11px] text-gray-600"
         />
       )}
       <div className="mt-3 flex flex-col gap-2 sm:flex-row">
@@ -109,7 +109,7 @@ export default function DataBackup() {
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder={t.backup.placeholder}
-          className="flex-1 rounded-lg border border-gray-300 px-3 py-2 text-xs"
+          className="nv-field flex-1"
         />
         <button type="button" className={btn} disabled={!input.trim()} onClick={() => restore(input)}>
           {t.backup.importCode}

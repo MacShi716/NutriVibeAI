@@ -113,9 +113,8 @@ export default function ProfilePage() {
     setSaved(false);
   }
 
-  const inputCls =
-    "w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
-  const labelCls = "mb-1 block text-xs font-semibold text-gray-600";
+  const inputCls = "nv-field";
+  const labelCls = "nv-label";
   const goalLabel = goal === "maintain" ? t.profile.targetMaintain : goal === "lose" ? t.profile.targetLose : t.profile.targetGain;
 
   return (
@@ -123,7 +122,7 @@ export default function ProfilePage() {
       <h1 className="text-xl font-bold text-gray-900">{t.profile.title}</h1>
       <p className="mt-1 text-sm text-gray-600">{t.profile.intro}</p>
 
-      <div className="nv-card mt-5 p-5">
+      <div className="nv-card nv-form mt-5 p-5">
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className={labelCls}>{t.profile.height}</label>
