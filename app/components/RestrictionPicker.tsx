@@ -53,7 +53,7 @@ export default function RestrictionPicker({
           );
         })}
       </div>
-      <label className="mt-3 block text-xs text-gray-500" htmlFor={inputId}>
+      <label className="nv-label mt-3" htmlFor={inputId}>
         {t.restrictions.otherLabel}
         <input
           id={inputId}
@@ -66,7 +66,7 @@ export default function RestrictionPicker({
             onChange(joinRestrictions(parsed.presets, next));
           }}
           placeholder={t.restrictions.otherPlaceholder}
-          className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+          className="nv-field mt-1"
         />
       </label>
     </div>

@@ -15,7 +15,9 @@
 
   --gr-fs-3xs: 0.236rem;
   --gr-fs-2xs: 0.382rem;
-  --gr-fs-xs: 0.618rem;
+  /* 0.618rem would be ~9.9px. Functional UI has an 11px floor; the larger
+     phi steps stay untouched. */
+  --gr-fs-xs: 0.6875rem;
   --gr-fs-sm: 0.786rem;
   --gr-fs-base: 1rem;
   --gr-fs-md: 1.272rem;

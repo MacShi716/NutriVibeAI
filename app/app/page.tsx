@@ -185,9 +185,8 @@ export default function HomePage() {
     }
   }
 
-  const inputCls =
-    "w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500";
-  const labelCls = "mb-1 block text-sm font-medium text-gray-700";
+  const inputCls = "nv-field";
+  const labelCls = "nv-label";
 
   if (phase !== "form") {
     return (
@@ -236,7 +235,7 @@ export default function HomePage() {
       <form
         onSubmit={handleSubmit}
         noValidate
-        className="nv-card space-y-5 p-6"
+        className="nv-card nv-form p-6"
       >
         {mounted && (goalCal || profileGoals.protein) && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-brand-100 bg-brand-50 px-4 py-3 text-sm">
@@ -282,9 +281,10 @@ export default function HomePage() {
           </div>
         )}
 
+        <div className="nv-form__group">
         <div>
           <label className={labelCls} htmlFor="ingredients">
-            {t.home.ingredients} <span className="text-gray-400">{t.home.ingredientsHint}</span>
+            {t.home.ingredients} <span className="nv-label__hint">{t.home.ingredientsHint}</span>
           </label>
           <textarea
             id="ingredients"
@@ -336,8 +336,9 @@ export default function HomePage() {
             {t.home.restrictionsNote}
           </p>
         </div>
+        </div>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="nv-form__grid">
           <div>
             <label className={labelCls} htmlFor="servings">
               {t.home.servings}
@@ -398,16 +399,18 @@ export default function HomePage() {
           </div>
         )}
 
-        <button
-          type="submit"
-          data-testid="generate-recipes"
-          className="nv-btn w-full rounded-lg bg-brand-600 px-4 py-3 text-sm font-bold text-white transition hover:bg-brand-700"
-        >
-          {USES_REMOTE_AI ? t.home.generateAi : t.home.generateDemo}
-        </button>
-        <Link href="/meal-plan" className="nv-press block text-center text-sm font-medium text-brand-700 hover:underline">
-          {t.home.weeklyCta}
-        </Link>
+        <div className="nv-form__actions">
+          <button
+            type="submit"
+            data-testid="generate-recipes"
+            className="nv-btn w-full rounded-lg bg-brand-600 px-4 py-3 text-sm font-bold text-white transition hover:bg-brand-700"
+          >
+            {USES_REMOTE_AI ? t.home.generateAi : t.home.generateDemo}
+          </button>
+          <Link href="/meal-plan" className="nv-press block text-center text-sm font-medium text-brand-700 hover:underline">
+            {t.home.weeklyCta}
+          </Link>
+        </div>
       </form>
 
       <div className="mt-6 space-y-4">

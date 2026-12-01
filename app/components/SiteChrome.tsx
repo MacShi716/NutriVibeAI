@@ -1,6 +1,8 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import ExpiryBanner from "@/components/ExpiryBanner";
 import GameToast from "@/components/GameToast";
 import LanguageSelect from "@/components/LanguageSelect";
@@ -12,31 +14,36 @@ import { useUi } from "./UiProvider";
 
 function NavLinks({ stacked }: { stacked?: boolean }) {
   const { t } = useUi();
-  const item = stacked ? "block py-1 hover:text-brand-600" : "whitespace-nowrap hover:text-brand-600";
+  const pathname = usePathname();
+  const item = stacked ? "block py-1" : "whitespace-nowrap";
   const play = stacked
-    ? "mt-1 inline-flex w-fit rounded-full bg-amber-100 px-3 py-1 font-bold text-amber-700 hover:bg-amber-200"
-    : "whitespace-nowrap rounded-full bg-amber-100 px-3 py-1 font-bold text-amber-700 hover:bg-amber-200";
+    ? "nv-nav__play mt-1 inline-flex w-fit items-center"
+    : "nv-nav__play whitespace-nowrap";
+  const current = (href: string) => {
+    const path = (pathname || "/").replace(/\/$/, "") || "/";
+    return path === href ? "page" : undefined;
+  };
   return (
     <>
-      <Link href="/recipes" className={item}>
+      <Link href="/recipes" className={item} aria-current={current("/recipes")}>
         {t.nav.recipes}
       </Link>
-      <Link href="/meal-plan" className={item}>
+      <Link href="/meal-plan" className={item} aria-current={current("/meal-plan")}>
         {t.nav.mealPlan}
       </Link>
-      <Link href="/shopping-list" className={item}>
+      <Link href="/shopping-list" className={item} aria-current={current("/shopping-list")}>
         {t.nav.shopping}
       </Link>
-      <Link href="/supplements" className={item}>
+      <Link href="/supplements" className={item} aria-current={current("/supplements")}>
         {t.nav.supplements}
       </Link>
-      <Link href="/favorites" className={item}>
+      <Link href="/favorites" className={item} aria-current={current("/favorites")}>
         {t.nav.favorites}
       </Link>
-      <Link href="/profile" className={item}>
+      <Link href="/profile" className={item} aria-current={current("/profile")}>
         {t.nav.profile}
       </Link>
-      <Link href="/game" className={play}>
+      <Link href="/game" className={play} aria-current={current("/game")}>
         {t.nav.game}
       </Link>
     </>
@@ -45,34 +52,41 @@ function NavLinks({ stacked }: { stacked?: boolean }) {
 
 export default function SiteChrome({ children }: { children: React.ReactNode }) {
   const { t } = useUi();
+  const pathname = usePathname();
+  const menuRef = useRef<HTMLDetailsElement>(null);
+
+  useEffect(() => {
+    if (menuRef.current) menuRef.current.open = false;
+  }, [pathname]);
+
   return (
     <>
       <VisitTracker />
       <GameToast />
       <header className="nv-chrome nv-header border-b">
-        <div className="mx-auto max-w-4xl px-4 py-3">
-          <div className="flex items-center justify-between gap-3">
-            <Link href="/" className="flex shrink-0 items-center gap-2">
-              <span className="nv-logo flex h-8 w-8 items-center justify-center rounded-lg text-sm font-bold text-white">
-                NV
+        <div className="mx-auto max-w-4xl px-4 py-3 sm:px-5">
+          <div className="nv-header__top flex items-center justify-between gap-3">
+            <Link href="/" className="nv-brand flex shrink-0 items-center gap-2.5">
+              <span className="nv-logo flex h-8 w-8 items-center justify-center">NV</span>
+              <span className="nv-wordmark">
+                NutriVibe <span className="nv-wordmark__accent">AI</span>
               </span>
-              <span className="text-lg font-bold text-brand-700">NutriVibe AI</span>
             </Link>
-            <nav className="hidden min-[391px]:flex flex-wrap items-center justify-end gap-x-3 gap-y-1 text-xs font-medium text-gray-600 sm:gap-x-4 sm:text-sm">
+            <nav className="nv-nav hidden min-[391px]:flex flex-wrap items-center justify-end gap-x-3 gap-y-1 sm:gap-x-4">
               <NavLinks />
             </nav>
-            <details className="relative min-[391px]:hidden">
-              <summary className="cursor-pointer list-none rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 [&::-webkit-details-marker]:hidden">
+            <details ref={menuRef} className="relative min-[391px]:hidden">
+              <summary className="nv-menu nv-press cursor-pointer list-none [&::-webkit-details-marker]:hidden">
                 {t.nav.menu}
               </summary>
-              <nav className="nv-chrome nv-card nv-card--compact absolute right-0 z-20 mt-2 w-44 border p-3 text-sm font-medium">
+              <nav className="nv-chrome nv-nav nv-card nv-card--compact absolute right-0 z-20 mt-2 w-44 border p-3">
                 <div className="flex flex-col gap-1">
                   <NavLinks stacked />
                 </div>
               </nav>
             </details>
           </div>
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
+          <div className="nv-controls mt-3 flex flex-wrap items-center justify-between gap-x-8 gap-y-3 pt-2.5">
             <LanguageSelect />
             <ThemeSwitch />
           </div>
