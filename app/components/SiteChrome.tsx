@@ -68,8 +68,8 @@ export default function SiteChrome({ children }: { children: React.ReactNode }) 
       <header className="nv-chrome nv-header border-b">
         <div className="mx-auto max-w-4xl px-4 py-3 sm:px-5">
           <div className="nv-header__top flex items-center justify-between gap-3">
-            <Link href="/" className="nv-brand flex shrink-0 items-center gap-2.5">
-              <span className="nv-logo flex h-8 w-8 items-center justify-center">NV</span>
+            <Link href="/" className="nv-brand notranslate flex shrink-0 items-center gap-2.5" translate="no">
+              <span className="nv-logo flex h-8 w-8 items-center justify-center" aria-hidden="true">NV</span>
               <span className="nv-wordmark">
                 NutriVibe <span className="nv-wordmark__accent">AI</span>
               </span>
