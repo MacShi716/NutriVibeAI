@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useUi } from "@/components/UiProvider";
 import { format, localizeMessage } from "@/i18n/text";
 import { storage } from "@/lib/storage";
+import { alignResultLanguage } from "@/lib/recipe-language";
 import { calcNutritionDetail } from "@/lib/nutrition";
 import { calcOwnedUsage } from "@/lib/shopping";
 import { estimateDailyCalories } from "@/lib/profile";
@@ -20,7 +21,7 @@ import Recipe3D from "@/components/three/Recipe3D";
 import type { Recipe } from "@/lib/types";
 
 export default function RecipeDetailPage() {
-  const { t } = useUi();
+  const { t, locale } = useUi();
   const id = useSearchParams().get("id") ?? "";
   // SSR/CSR 일치를 위해 localStorage는 mount 이후에만 읽는다
   const [recipe, setRecipe] = useState<Recipe | null>(null);
@@ -33,7 +34,9 @@ export default function RecipeDetailPage() {
   const [activeStep, setActiveStep] = useState(0);
 
   useEffect(() => {
-    const result = storage.getLastResult();
+    const stored = storage.getLastResult();
+    // Same language alignment as the recommendation list, with stable ids.
+    const result = stored ? alignResultLanguage(stored, locale) : null;
     // Latest results first, then saved favorites, so a favorite from an older result still opens.
     const found =
       result?.recipes.find((r) => r.id === id) ?? storage.getFavorites().find((r) => r.id === id) ?? null;
@@ -54,7 +57,7 @@ export default function RecipeDetailPage() {
       });
     if (est) setDailyCal(est.dailyCalories);
     setLoaded(true);
-  }, [id]);
+  }, [id, locale]);
 
   const detail = useMemo(
     () => (recipe ? calcNutritionDetail(recipe.ingredients) : null),

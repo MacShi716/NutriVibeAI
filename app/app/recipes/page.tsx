@@ -15,6 +15,7 @@ import { useCountUp } from "@/components/useCountUp";
 import { displayRestrictions, format, localizeMessage } from "@/i18n/text";
 import { ko } from "@/i18n/messages/ko";
 import { requestRecipes } from "@/lib/client-api";
+import { alignResultLanguage } from "@/lib/recipe-language";
 import { isLoggedToday, logRecipeToday, notifyDaily, removeDailyLog } from "@/lib/daily";
 import { calcOwnedUsage, splitIngredients } from "@/lib/shopping";
 import { storage } from "@/lib/storage";
@@ -76,7 +77,9 @@ export default function RecipesPage() {
   useEffect(() => {
     const saved = storage.getLastResult();
     const savedLocale = parseLocale(saved?.locale ?? saved?.conditions?.locale);
-    const next = saved && savedLocale === locale ? saved : null;
+    const savedForLocale = saved && savedLocale === locale ? saved : null;
+    // Relay answers can be Korean even when the UI is zh/en; show library picks instead.
+    const next = savedForLocale ? alignResultLanguage(savedForLocale, locale) : null;
     setResult(next);
     if (next) {
       const flags: Record<string, boolean> = {};

@@ -12,7 +12,7 @@
     "android:release": "node scripts/android-apk.mjs release",
     "start": "next start",
     "lint": "next lint",
-    "test": "node --import tsx --test i18n/i18n.test.ts lib/recipe-library.test.ts lib/dish-visual.test.ts lib/native-schedule.test.ts lib/recipe-ids.test.ts lib/recipe-3d.test.ts lib/home-moment.test.ts"
+    "test": "node --import tsx --test i18n/i18n.test.ts lib/recipe-library.test.ts lib/dish-visual.test.ts lib/native-schedule.test.ts lib/recipe-ids.test.ts lib/recipe-3d.test.ts lib/recipe-language.test.ts lib/home-moment.test.ts"
   },
   "dependencies": {
     "@capacitor/app": "^8.1.2",
