@@ -4,43 +4,44 @@
 
 /* =====================================================================
    NutriVibe design tokens
-   Day: paper field (#F8F8F8) with ink #030712 and the leaf accent the app
-   already owns. Night: void-and-wells (#050505 field, #141414 cards,
-   #101010 wells) with hairline borders and a desaturated leaf.
+   Kitchen phase 1. Day: warm breakfast-table paper (#FAF6EF) with warm ink
+   #1D1813, clay accents and the leaf green. Night: warm-lamp kitchen
+   (#0D0A07 field, #1B1611 cards) with a desaturated leaf and amber glow.
+   Text pairs keep >= 4.5:1 (see docs/design/kitchen-motion-plan.md).
    These tokens drive both the base page/chrome rules and the nv-* layer.
    ===================================================================== */
 :root {
-  --nv-canvas: #f8f8f8;
-  --nv-paper: #ffffff;
-  --nv-surface: #ffffff;
-  --nv-surface-2: #fbfbfa;
-  --nv-well: #f4f4f2;
-  --nv-well-strong: #ededeb;
-  --nv-ink: #030712;
-  --nv-ink-2: #2b3038;
-  --nv-muted: #5f6673;
+  --nv-canvas: #faf6ef;
+  --nv-paper: #fffdf9;
+  --nv-surface: #fffcf8;
+  --nv-surface-2: #fcf8f1;
+  --nv-well: #f5eee3;
+  --nv-well-strong: #efe6d8;
+  --nv-ink: #1d1813;
+  --nv-ink-2: #3a3129;
+  --nv-muted: #6a5d4f;
   /* #5c6370 stays at or above ~4.5:1 on paper, including placeholders. */
-  --nv-faint: #5c6370;
-  --nv-line: #e8e8e8;
-  --nv-line-strong: #e1e1df;
-  --nv-chrome: rgba(248, 248, 248, 0.9);
-  --nv-chrome-strong: rgba(248, 248, 248, 0.97);
-  --nv-accent: #23825a;
-  --nv-accent-hover: #1c6849;
-  --nv-accent-bright: #2f9e6e;
-  --nv-accent-soft: #eef7f2;
-  --nv-accent-soft-2: #e2f0e8;
+  --nv-faint: #67594b;
+  --nv-line: #ece3d5;
+  --nv-line-strong: #e3d8c7;
+  --nv-chrome: rgba(250, 246, 239, 0.9);
+  --nv-chrome-strong: rgba(250, 246, 239, 0.97);
+  --nv-accent: #1e7650;
+  --nv-accent-hover: #185f40;
+  --nv-accent-bright: #23825a;
+  --nv-accent-soft: #eef5ec;
+  --nv-accent-soft-2: #e1eedd;
   --nv-accent-ink: #1c6849;
-  --nv-amber-soft: #fbf4e6;
-  --nv-amber-line: #eadcbd;
+  --nv-amber-soft: #fcf1e0;
+  --nv-amber-line: #ecd6b1;
   --nv-amber-ink: #8a5a12;
   --nv-danger-soft: #fdf3f3;
   --nv-danger-line: #f0d3d3;
   --nv-danger-ink: #a83232;
-  --nv-focus: 0 0 0 3px rgba(35, 130, 90, 0.16);
-  --nv-shadow-card: 0 1px 2px rgba(3, 7, 18, 0.035), 0 18px 36px -32px rgba(3, 7, 18, 0.32);
-  --nv-shadow-soft: 0 1px 2px rgba(3, 7, 18, 0.04);
-  --nv-shadow-lift: 0 2px 4px rgba(3, 7, 18, 0.04), 0 22px 44px -30px rgba(3, 7, 18, 0.3);
+  --nv-focus: 0 0 0 3px rgba(30, 118, 80, 0.18);
+  --nv-shadow-card: 0 1px 2px rgba(74, 52, 30, 0.05), 0 18px 36px -30px rgba(74, 52, 30, 0.34);
+  --nv-shadow-soft: 0 1px 2px rgba(74, 52, 30, 0.06);
+  --nv-shadow-lift: 0 2px 4px rgba(74, 52, 30, 0.06), 0 22px 44px -28px rgba(74, 52, 30, 0.36);
   --nv-r-card: 14px;
   --nv-r-compact: 12px;
   --nv-r-well: 10px;
@@ -48,42 +49,59 @@
   --nv-font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Noto Sans",
     "Apple SD Gothic Neo", "Noto Sans KR", "Noto Sans SC", "PingFang SC",
     "Microsoft YaHei", sans-serif;
+  --nv-font-title: var(--font-nv-latin), var(--font-nv-ko), var(--nv-font);
   --nv-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
-  --nv-page-wash: radial-gradient(1100px 520px at 50% -12%, rgba(255, 255, 255, 0.9), transparent 62%);
-}
+  --nv-page-wash: radial-gradient(1100px 520px at 50% -12%, rgba(255, 247, 230, 0.95), transparent 62%);
+  /* Kitchen phase 1 (docs/design/kitchen-motion-plan.md): clay + breakfast table. */
+  --nv-clay: #c96f45;
+  --nv-clay-soft: #f8e6d8;
+  --nv-clay-ink: #9b4a25;
+  --nv-table: #e9d5b8;
+  --nv-table-edge: #d9bf9a;
+  --nv-lamp-glow: rgba(255, 226, 178, 0.45);
+  --nv-scene-light: #fff1d6;
+  }
 
 html[data-theme="dark"] {
-  --nv-canvas: #050505;
-  --nv-paper: #0a0a0a;
-  --nv-surface: #141414;
-  --nv-surface-2: #181818;
-  --nv-well: #101010;
-  --nv-well-strong: #121212;
-  --nv-ink: #f5f5f3;
-  --nv-ink-2: #d6d6d2;
-  --nv-muted: #9c9c98;
-  --nv-faint: #8a8a86;
-  --nv-line: #1f1f1f;
-  --nv-line-strong: #282828;
-  --nv-chrome: rgba(8, 8, 8, 0.9);
-  --nv-chrome-strong: rgba(8, 8, 8, 0.98);
+  --nv-canvas: #0d0a07;
+  --nv-paper: #120e0a;
+  --nv-surface: #1b1611;
+  --nv-surface-2: #201a14;
+  --nv-well: #16120d;
+  --nv-well-strong: #1a150f;
+  --nv-ink: #f6efe4;
+  --nv-ink-2: #e0d5c5;
+  --nv-muted: #b3a593;
+  --nv-faint: #a39684;
+  --nv-line: #2a221a;
+  --nv-line-strong: #352b21;
+  --nv-chrome: rgba(13, 10, 7, 0.9);
+  --nv-chrome-strong: rgba(13, 10, 7, 0.98);
   --nv-accent: #7fc8a4;
   --nv-accent-hover: #9ad9b9;
   --nv-accent-bright: #6fbf97;
-  --nv-accent-soft: #121c17;
-  --nv-accent-soft-2: #17241d;
+  --nv-accent-soft: #14201a;
+  --nv-accent-soft-2: #1a2a21;
   --nv-accent-ink: #b7e3ca;
-  --nv-amber-soft: #1b1710;
-  --nv-amber-line: #332a1a;
-  --nv-amber-ink: #d6bd8e;
+  --nv-amber-soft: #211a10;
+  --nv-amber-line: #3d3020;
+  --nv-amber-ink: #e2c48f;
   --nv-danger-soft: #1e1111;
   --nv-danger-line: #3a2020;
   --nv-danger-ink: #e5a3a3;
   --nv-focus: 0 0 0 3px rgba(127, 200, 164, 0.18);
-  --nv-shadow-card: 0 1px 0 rgba(255, 255, 255, 0.02);
+  --nv-shadow-card: 0 1px 0 rgba(255, 214, 160, 0.03), 0 18px 36px -30px rgba(0, 0, 0, 0.7);
   --nv-shadow-soft: none;
-  --nv-shadow-lift: 0 1px 0 rgba(255, 255, 255, 0.03);
-  --nv-page-wash: radial-gradient(1000px 480px at 50% -10%, rgba(255, 255, 255, 0.028), transparent 64%);
+  --nv-shadow-lift: 0 1px 0 rgba(255, 214, 160, 0.04), 0 22px 44px -28px rgba(0, 0, 0, 0.75);
+  --nv-page-wash: radial-gradient(900px 520px at 50% -14%, rgba(255, 176, 92, 0.1), transparent 64%);
+  /* Warm-lamp kitchen. */
+  --nv-clay: #e09a6e;
+  --nv-clay-soft: #2a1c13;
+  --nv-clay-ink: #f0b48c;
+  --nv-table: #2a1f15;
+  --nv-table-edge: #3a2b1d;
+  --nv-lamp-glow: rgba(255, 176, 92, 0.18);
+  --nv-scene-light: #ffb45c;
 }
 
 /* ============ UX 애니메이션 ============ */
@@ -305,7 +323,7 @@ html[data-theme="light"] .theme-switch {
 }
 
 .theme-switch:focus-visible .theme-switch__track {
-  outline: 2px solid #23825a;
+  outline: 2px solid var(--nv-accent);
   outline-offset: 3px;
 }
 
@@ -852,7 +870,7 @@ html[data-theme="dark"] .nv-aurora {
 
 .nv-btn:focus-visible,
 .nv-btn-secondary:focus-visible {
-  outline: 2px solid #23825a;
+  outline: 2px solid var(--nv-accent);
   outline-offset: 2px;
 }
 
@@ -2527,6 +2545,8 @@ html[data-theme="dark"] .nv-dish__note {
 .nv-page h1,
 .nv-page h2,
 .nv-page h3 {
+  font-family: var(--nv-font-title);
+  font-synthesis: none;
   letter-spacing: -0.015em;
 }
 
@@ -2596,7 +2616,7 @@ html[lang="en"] .nv-page h3 {
 
 .nv-nav__play:hover {
   color: var(--nv-amber-ink);
-  border-color: #dcc79a;
+  border-color: var(--nv-amber-line);
 }
 
 .nv-header details .nv-nav a {
@@ -2720,7 +2740,7 @@ main.mx-auto {
 /* Dark .text-gray-400 uses the token value (about 5.5:1); its two-class
    selector still wins over this single-class light override. */
 .text-gray-400 {
-  color: #5c6370; /* ~5.99:1 on #ffffff, ~5.78:1 on #f8f8f8 */
+  color: var(--nv-faint); /* ~5.5:1 on the warm paper tokens */
 }
 
 input::placeholder,
