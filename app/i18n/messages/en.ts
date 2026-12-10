@@ -41,6 +41,7 @@ export const en: Messages = {
     kcal: "{n} kcal",
     loading: "Loading.",
     nutritionReference: "Nutrition figures are for reference only.",
+    calorieUnavailable: "Calories cannot be estimated",
     enterConditions: "Enter ingredients",
     backToRecipes: "Back to recipes",
     generating: "Generating...",
@@ -302,6 +303,7 @@ export const en: Messages = {
     goal: "Calorie target {n} kcal",
     summary: "Calorie summary for these recipes",
     summaryMeta: "{count} recipes, about {total} kcal total · about {avg} kcal on average",
+    summaryPartial: "{count} recipes, about {total} kcal total · about {avg} kcal on average ({unknown} could not be estimated and are left out)",
     goalPct: "{n}% of target",
     noMatchTitle: "Sorry. No matching recipe was found.",
     noMatchBody:

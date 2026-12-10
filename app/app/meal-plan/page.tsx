@@ -15,6 +15,7 @@ import { todayKey, weekdayIndex } from "@/lib/dates";
 import { listExpiringNames } from "@/lib/pantry";
 import { estimateDailyCalories, targetCalories } from "@/lib/profile";
 import { mergeShoppingItems, weeklyShoppingList } from "@/lib/shopping";
+import { isCalorieEstimateUnavailable } from "@/lib/nutrition";
 import { storage } from "@/lib/storage";
 import type { MealSlot, Recipe, UserConditions, WeeklyPlan } from "@/lib/types";
 
@@ -364,12 +365,14 @@ export default function MealPlanPage() {
                                 <p className="text-sm font-bold text-gray-900">{meal.recipe?.title ?? t.mealPlan.noRecipe}</p>
                                 {meal.recipe && (
                                   <p className="mt-0.5 text-[11px] text-gray-500">
-                                    {format(t.mealPlan.macros, {
-                                      cal: meal.recipe.nutrition.calories,
-                                      protein: meal.recipe.nutrition.protein,
-                                      carbs: meal.recipe.nutrition.carbs,
-                                      fat: meal.recipe.nutrition.fat,
-                                    })}
+                                    {isCalorieEstimateUnavailable(meal.recipe.ingredients)
+                                      ? t.common.calorieUnavailable
+                                      : format(t.mealPlan.macros, {
+                                          cal: meal.recipe.nutrition.calories,
+                                          protein: meal.recipe.nutrition.protein,
+                                          carbs: meal.recipe.nutrition.carbs,
+                                          fat: meal.recipe.nutrition.fat,
+                                        })}
                                   </p>
                                 )}
                               </div>

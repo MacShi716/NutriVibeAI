@@ -13,19 +13,19 @@
     "ingredients": [
       {
         "name": "西红柿",
-        "amount": "适量"
+        "amount": "180g"
       },
       {
         "name": "鸡蛋",
-        "amount": "适量"
+        "amount": "1.5个"
       },
       {
         "name": "食用油",
-        "amount": "适量"
+        "amount": "6ml"
       },
       {
         "name": "盐",
-        "amount": "适量"
+        "amount": "约1.5-2g"
       },
       {
         "name": "糖",
@@ -339,7 +339,7 @@
     "ingredients": [
       {
         "name": "生菜",
-        "amount": "1棵"
+        "amount": "200g"
       },
       {
         "name": "蚝油",
@@ -395,19 +395,19 @@
     "ingredients": [
       {
         "name": "黄瓜",
-        "amount": "适量"
+        "amount": "200g"
       },
       {
         "name": "醋",
-        "amount": "适量"
+        "amount": "11.5ml"
       },
       {
         "name": "酱油",
-        "amount": "适量"
+        "amount": "7.5ml"
       },
       {
         "name": "蒜",
-        "amount": "适量"
+        "amount": "3瓣"
       }
     ],
     "steps": [
@@ -687,11 +687,11 @@
       },
       {
         "name": "盐",
-        "amount": "适量"
+        "amount": "3g"
       },
       {
         "name": "鸡精",
-        "amount": "适量"
+        "amount": "1.5g"
       }
     ],
     "steps": [
@@ -1036,63 +1036,63 @@
     "ingredients": [
       {
         "name": "里脊肉",
-        "amount": "适量"
+        "amount": "200g"
       },
       {
         "name": "胡萝卜",
-        "amount": "适量"
+        "amount": "100g"
       },
       {
         "name": "青椒",
-        "amount": "适量"
+        "amount": "100g"
       },
       {
         "name": "木耳",
-        "amount": "适量"
+        "amount": "5g"
       },
       {
         "name": "生抽",
-        "amount": "适量"
+        "amount": "10ml"
       },
       {
         "name": "料酒",
-        "amount": "适量"
+        "amount": "5ml"
       },
       {
         "name": "蛋清",
-        "amount": "适量"
+        "amount": "1个"
       },
       {
         "name": "淀粉",
-        "amount": "适量"
+        "amount": "10g"
       },
       {
         "name": "醋",
-        "amount": "适量"
+        "amount": "15ml"
       },
       {
         "name": "白糖",
-        "amount": "适量"
+        "amount": "10g"
       },
       {
         "name": "盐",
-        "amount": "适量"
+        "amount": "5g"
       },
       {
         "name": "姜",
-        "amount": "适量"
+        "amount": "20g"
       },
       {
         "name": "葱",
-        "amount": "适量"
+        "amount": "20g"
       },
       {
         "name": "蒜",
-        "amount": "适量"
+        "amount": "2瓣"
       },
       {
         "name": "豆瓣酱",
-        "amount": "适量"
+        "amount": "15g"
       }
     ],
     "steps": [
@@ -1328,7 +1328,6 @@
     "matches": [
       "西红柿",
       "牛腩",
-      "燃气灶",
       "牛肉"
     ],
     "main": "西红柿",
@@ -1343,10 +1342,6 @@
       {
         "name": "牛腩",
         "amount": "500g"
-      },
-      {
-        "name": "燃气灶",
-        "amount": "适量"
       },
       {
         "name": "2cm 两段葱段",
@@ -1454,7 +1449,6 @@
     "id": "zh-024",
     "matches": [
       "内脂豆腐",
-      "水果刀",
       "咸鸭蛋",
       "猪肉"
     ],
@@ -1465,47 +1459,43 @@
     "ingredients": [
       {
         "name": "内脂豆腐",
-        "amount": "适量"
-      },
-      {
-        "name": "水果刀",
-        "amount": "适量"
+        "amount": "1盒"
       },
       {
         "name": "咸鸭蛋",
-        "amount": "适量"
+        "amount": "1枚"
       },
       {
         "name": "五花肉",
-        "amount": "适量"
+        "amount": "约20-30g"
       },
       {
         "name": "大蒜",
-        "amount": "适量"
+        "amount": "2瓣"
       },
       {
         "name": "生姜",
-        "amount": "适量"
+        "amount": "2片"
       },
       {
         "name": "小米椒",
-        "amount": "适量"
+        "amount": "5根"
       },
       {
         "name": "香辣酱",
-        "amount": "适量"
+        "amount": "5g"
       },
       {
         "name": "花椒",
-        "amount": "适量"
+        "amount": "20颗"
       },
       {
         "name": "食盐",
-        "amount": "适量"
+        "amount": "3g"
       },
       {
         "name": "酱油",
-        "amount": "适量"
+        "amount": "10g"
       }
     ],
     "steps": [
@@ -1710,31 +1700,31 @@
     "ingredients": [
       {
         "name": "黄瓜",
-        "amount": "适量"
+        "amount": "100g"
       },
       {
         "name": "猪瘦肉",
-        "amount": "适量"
+        "amount": "50g"
       },
       {
         "name": "食用油",
-        "amount": "适量"
+        "amount": "50g"
       },
       {
         "name": "生抽",
-        "amount": "适量"
+        "amount": "5g"
       },
       {
         "name": "盐",
-        "amount": "适量"
+        "amount": "10g"
       },
       {
         "name": "蒜",
-        "amount": "适量"
+        "amount": "2瓣"
       },
       {
         "name": "小米辣",
-        "amount": "适量"
+        "amount": "1根"
       }
     ],
     "steps": [
@@ -2126,7 +2116,7 @@
     "ingredients": [
       {
         "name": "活虾",
-        "amount": "适量"
+        "amount": "250g"
       },
       {
         "name": "洋葱",
@@ -2290,34 +2280,54 @@
   {
     "id": "zh-036",
     "matches": [
-      "姜、蒜瓣、干辣椒",
-      "油、盐、料酒、醋、酱油、白砂糖",
-      "鱼"
+      "鱼",
+      "姜",
+      "蒜瓣"
     ],
-    "main": "姜、蒜瓣、干辣椒",
+    "main": "鱼",
     "category": "meal",
     "title": "红烧鱼",
     "description": "红烧鱼是一道家常风味浓郁的经典菜，咸鲜微甜，鱼肉嫩滑入味，属于大众喜爱的中式烧菜。",
     "ingredients": [
       {
-        "name": "姜、蒜瓣、干辣椒",
-        "amount": "适量"
-      },
-      {
-        "name": "油、盐、料酒、醋、酱油、白砂糖",
-        "amount": "适量"
-      },
-      {
         "name": "鱼",
         "amount": "适量"
       },
       {
+        "name": "姜",
+        "amount": "约2-3片"
+      },
+      {
+        "name": "蒜瓣",
+        "amount": "约3-4个"
+      },
+      {
+        "name": "干辣椒",
+        "amount": "约2-3个"
+      },
+      {
+        "name": "盐",
+        "amount": "10g"
+      },
+      {
+        "name": "醋",
+        "amount": "5ml"
+      },
+      {
+        "name": "酱油",
+        "amount": "5ml"
+      },
+      {
+        "name": "白砂糖",
+        "amount": "10g"
+      },
+      {
         "name": "蚝油",
-        "amount": "适量"
+        "amount": "5g"
       },
       {
         "name": "葱",
-        "amount": "适量"
+        "amount": "约1-2根"
       },
       {
         "name": "香菜",
@@ -2325,11 +2335,11 @@
       },
       {
         "name": "小米椒",
-        "amount": "适量"
+        "amount": "约1-2个"
       },
       {
         "name": "味精",
-        "amount": "适量"
+        "amount": "5g"
       }
     ],
     "steps": [
@@ -2357,8 +2367,8 @@
     "id": "zh-037",
     "matches": [
       "黑虎虾 or 明虾",
-      "葱、姜",
-      "料酒、盐、冰糖、植物油"
+      "葱",
+      "姜"
     ],
     "main": "黑虎虾 or 明虾",
     "category": "meal",
@@ -2367,14 +2377,30 @@
     "ingredients": [
       {
         "name": "黑虎虾 or 明虾",
+        "amount": "10只"
+      },
+      {
+        "name": "葱",
+        "amount": "50g"
+      },
+      {
+        "name": "姜",
+        "amount": "20g"
+      },
+      {
+        "name": "料酒",
         "amount": "适量"
       },
       {
-        "name": "葱、姜",
-        "amount": "适量"
+        "name": "盐",
+        "amount": "3g"
       },
       {
-        "name": "料酒、盐、冰糖、植物油",
+        "name": "冰糖",
+        "amount": "10g"
+      },
+      {
+        "name": "植物油",
         "amount": "适量"
       }
     ],
@@ -2462,11 +2488,11 @@
     "ingredients": [
       {
         "name": "鸡蛋",
-        "amount": "适量"
+        "amount": "2个"
       },
       {
         "name": "紫菜",
-        "amount": "适量"
+        "amount": "10g"
       },
       {
         "name": "葱花",
@@ -2639,10 +2665,6 @@
       {
         "name": "食用油",
         "amount": "10ml"
-      },
-      {
-        "name": "小碗若干",
-        "amount": "适量"
       }
     ],
     "steps": [
@@ -2771,43 +2793,43 @@
     "ingredients": [
       {
         "name": "冷饭",
-        "amount": "适量"
+        "amount": "500ml"
       },
       {
         "name": "鸡蛋",
-        "amount": "适量"
+        "amount": "1.5个"
       },
       {
         "name": "火腿",
-        "amount": "适量"
+        "amount": "2个"
       },
       {
         "name": "黄瓜",
-        "amount": "适量"
+        "amount": "30g"
       },
       {
         "name": "胡萝卜",
-        "amount": "适量"
+        "amount": "30g"
       },
       {
         "name": "油",
-        "amount": "适量"
+        "amount": "12ml"
       },
       {
         "name": "盐",
-        "amount": "适量"
+        "amount": "约4-6g"
       },
       {
         "name": "胡椒粉",
-        "amount": "适量"
+        "amount": "8g"
       },
       {
         "name": "生抽",
-        "amount": "适量"
+        "amount": "10ml"
       },
       {
         "name": "香葱",
-        "amount": "适量"
+        "amount": "1颗"
       }
     ],
     "steps": [
@@ -3031,29 +3053,49 @@
   {
     "id": "zh-048",
     "matches": [
-      "炒河粉、猪肉/牛肉",
-      "其他调味料：胡椒粉",
-      "盆、盘子"
+      "炒河粉",
+      "猪肉",
+      "牛肉"
     ],
-    "main": "炒河粉、猪肉/牛肉",
+    "main": "炒河粉",
     "category": "meal",
     "title": "炒河粉",
     "description": "炒河粉是一道流行于广东地区的经典小吃，讲究镬气十足、干香爽滑，河粉软韧透亮，搭配肉丝、豆芽和黄瓜丝，口感层次丰富。",
     "ingredients": [
       {
-        "name": "炒河粉、猪肉/牛肉",
+        "name": "炒河粉",
+        "amount": "250g"
+      },
+      {
+        "name": "猪肉/牛肉",
         "amount": "适量"
       },
       {
-        "name": "其他调味料：胡椒粉",
-        "amount": "适量"
+        "name": "黄瓜",
+        "amount": "30g"
       },
       {
-        "name": "盆、盘子",
-        "amount": "适量"
+        "name": "面筋块",
+        "amount": "30g"
       },
       {
-        "name": "> 建议购买方案：在某宝",
+        "name": "绿豆芽",
+        "amount": "30g"
+      },
+      {
+        "name": "鸡蛋",
+        "amount": "1个"
+      },
+      {
+        "name": "蒜瓣",
+        "amount": "2个"
+      },
+      {
+        "name": "小葱",
+        "amount": "1根"
+      },
+      {
+        "name": "胡椒粉",
         "amount": "适量"
       }
     ],
@@ -3313,7 +3355,7 @@
     "ingredients": [
       {
         "name": "饺子",
-        "amount": "适量"
+        "amount": "1包（约10-15个）"
       },
       {
         "name": "芝麻、葱花或其他配料",
@@ -3351,15 +3393,15 @@
     "ingredients": [
       {
         "name": "鸡蛋",
-        "amount": "适量"
+        "amount": "1个"
       },
       {
         "name": "盐",
-        "amount": "适量"
+        "amount": "1g"
       },
       {
         "name": "油",
-        "amount": "适量"
+        "amount": "5ml"
       }
     ],
     "steps": [
@@ -3384,8 +3426,7 @@
     "id": "zh-055",
     "matches": [
       "新鲜鸡蛋",
-      "热水",
-      "锡纸或保鲜膜"
+      "热水"
     ],
     "main": "新鲜鸡蛋",
     "category": "meal",
@@ -3394,15 +3435,11 @@
     "ingredients": [
       {
         "name": "新鲜鸡蛋",
-        "amount": "适量"
+        "amount": "2个"
       },
       {
         "name": "热水",
         "amount": "260ml"
-      },
-      {
-        "name": "锡纸或保鲜膜",
-        "amount": "适量"
       }
     ],
     "steps": [

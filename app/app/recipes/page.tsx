@@ -11,6 +11,7 @@ import MatchPlate from "@/components/three/MatchPlate";
 import DishVisual from "@/components/DishVisual";
 import PortionPrompt from "@/components/PortionPrompt";
 import { caloriePartsOf } from "@/lib/calories";
+import { isCalorieEstimateUnavailable } from "@/lib/nutrition";
 import { useCountUp } from "@/components/useCountUp";
 import { displayRestrictions, format, localizeMessage } from "@/i18n/text";
 import { ko } from "@/i18n/messages/ko";
@@ -42,19 +43,23 @@ function CalorieBar({
   calories,
   max,
   delay,
+  unavailable = false,
+  unavailableText = "",
 }: {
   title: string;
   calories: number;
   max: number;
   delay: number;
+  unavailable?: boolean;
+  unavailableText?: string;
 }) {
   const v = useCountUp(calories, 800);
-  const pct = max > 0 ? Math.max(8, Math.round((calories / max) * 100)) : 8;
+  const pct = unavailable ? 0 : max > 0 ? Math.max(8, Math.round((calories / max) * 100)) : 8;
   return (
     <div className="anim-fade-up" style={{ animationDelay: `${delay}ms` }}>
       <div className="mb-1 flex items-center justify-between text-xs">
         <span className="font-semibold text-gray-700">{title}</span>
-        <span className="text-gray-500">{v} kcal</span>
+        <span className="text-gray-500">{unavailable ? unavailableText : `${v} kcal`}</span>
       </div>
       <div className="h-2.5 overflow-hidden rounded-full bg-gray-100">
         <div
@@ -130,10 +135,15 @@ export default function RecipesPage() {
 
   const summary = useMemo(() => {
     if (!result || result.recipes.length === 0) return null;
-    const total = result.recipes.reduce((a, r) => a + r.nutrition.calories, 0);
-    const avg = Math.round(total / result.recipes.length);
-    const max = Math.max(...result.recipes.map((r) => r.nutrition.calories));
-    return { total, avg, max };
+    // Recipes whose main ingredients could not be estimated are left out of the sum
+    // instead of adding a misleading 0 kcal.
+    const known = result.recipes.filter((r) => !isCalorieEstimateUnavailable(r.ingredients));
+    const unknown = result.recipes.length - known.length;
+    if (known.length === 0) return { total: 0, avg: 0, max: 0, count: 0, unknown };
+    const total = known.reduce((a, r) => a + r.nutrition.calories, 0);
+    const avg = Math.round(total / known.length);
+    const max = Math.max(...known.map((r) => r.nutrition.calories));
+    return { total, avg, max, count: known.length, unknown };
   }, [result]);
 
   if (!result) {
@@ -203,17 +213,33 @@ export default function RecipesPage() {
         <div className="nv-card mb-5 p-5">
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             <h2 className="text-sm font-bold text-gray-900">{t.recipes.summary}</h2>
-            <span className="text-right text-xs text-gray-500">
-              {format(t.recipes.summaryMeta, { count: result.recipes.length, total: summary.total, avg: summary.avg })}
-            </span>
+            {summary.count > 0 && (
+              <span className="text-right text-xs text-gray-500">
+                {summary.unknown > 0
+                  ? format(t.recipes.summaryPartial, { count: summary.count, total: summary.total, avg: summary.avg, unknown: summary.unknown })
+                  : format(t.recipes.summaryMeta, { count: summary.count, total: summary.total, avg: summary.avg })}
+              </span>
+            )}
           </div>
           <CalorieFormula
             className="mb-3 text-xs text-gray-500"
-            parts={caloriePartsOf(result.recipes.map((recipe) => ({ title: recipe.title, calories: recipe.nutrition.calories })))}
+            parts={caloriePartsOf(
+              result.recipes
+                .filter((recipe) => !isCalorieEstimateUnavailable(recipe.ingredients))
+                .map((recipe) => ({ title: recipe.title, calories: recipe.nutrition.calories }))
+            )}
           />
           <div className="space-y-3">
             {result.recipes.map((r, i) => (
-              <CalorieBar key={r.id} title={r.title} calories={r.nutrition.calories} max={summary.max} delay={i * 150} />
+              <CalorieBar
+                key={r.id}
+                title={r.title}
+                calories={r.nutrition.calories}
+                max={summary.max}
+                delay={i * 150}
+                unavailable={isCalorieEstimateUnavailable(r.ingredients)}
+                unavailableText={t.common.calorieUnavailable}
+              />
             ))}
           </div>
         </div>
@@ -253,6 +279,7 @@ export default function RecipesPage() {
       <div className="nv-stagger nv-swipe grid gap-4 sm:grid-cols-2" data-testid="recipe-cards">
         {result.recipes.map((r, idx) => {
           const usage = calcOwnedUsage(r.ingredients, result.conditions.ingredients);
+          const caloriesUnknown = isCalorieEstimateUnavailable(r.ingredients);
           return (
             <TiltCard key={r.id} className="nv-card nv-card-hover overflow-hidden">
               <Link href={`/recipes/view?id=${encodeURIComponent(r.id)}`} className="group block p-5">
@@ -266,17 +293,26 @@ export default function RecipesPage() {
                   fat={r.nutrition.fat}
                   calorieRef={Math.max(...result.recipes.map((x) => x.nutrition.calories), 1)}
                   delay={idx * 120}
+                  unavailable={caloriesUnknown}
                 />
                 <div className="mt-3 flex flex-wrap gap-2 text-xs">
                   <span className="rounded bg-brand-50 px-2 py-0.5 text-brand-700">{format(t.recipes.minutes, { n: r.cookMinutes })}</span>
                   <span className="rounded bg-brand-50 px-2 py-0.5 text-brand-700">{format(t.recipes.servings, { n: r.servings })}</span>
-                  <span className="rounded bg-brand-50 px-2 py-0.5 text-brand-700">{r.nutrition.calories} kcal</span>
-                  <span className="rounded bg-brand-50 px-2 py-0.5 text-brand-700">
-                    {format(t.recipes.protein, { n: r.nutrition.protein })}
-                  </span>
-                  <span className="rounded bg-gray-100 px-2 py-0.5 text-gray-600">
-                    {format(t.recipes.macros, { carbs: r.nutrition.carbs, fat: r.nutrition.fat })}
-                  </span>
+                  {caloriesUnknown ? (
+                    <span className="rounded bg-gray-100 px-2 py-0.5 text-gray-600" data-testid="calorie-unavailable">
+                      {t.common.calorieUnavailable}
+                    </span>
+                  ) : (
+                    <>
+                      <span className="rounded bg-brand-50 px-2 py-0.5 text-brand-700">{r.nutrition.calories} kcal</span>
+                      <span className="rounded bg-brand-50 px-2 py-0.5 text-brand-700">
+                        {format(t.recipes.protein, { n: r.nutrition.protein })}
+                      </span>
+                      <span className="rounded bg-gray-100 px-2 py-0.5 text-gray-600">
+                        {format(t.recipes.macros, { carbs: r.nutrition.carbs, fat: r.nutrition.fat })}
+                      </span>
+                    </>
+                  )}
                   <span className="rounded bg-gray-100 px-2 py-0.5 text-gray-600">
                     {format(t.recipes.ownedPct, { n: usage.pct })}
                   </span>

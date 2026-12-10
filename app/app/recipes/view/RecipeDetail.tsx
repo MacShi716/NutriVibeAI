@@ -7,7 +7,7 @@ import { useUi } from "@/components/UiProvider";
 import { format, localizeMessage } from "@/i18n/text";
 import { storage } from "@/lib/storage";
 import { alignResultLanguage } from "@/lib/recipe-language";
-import { calcNutritionDetail } from "@/lib/nutrition";
+import { calcNutritionDetail, isCalorieEstimateUnavailable } from "@/lib/nutrition";
 import { calcOwnedUsage } from "@/lib/shopping";
 import { estimateDailyCalories } from "@/lib/profile";
 import { useCountUp } from "@/components/useCountUp";
@@ -111,6 +111,7 @@ export default function RecipeDetailPage() {
       : null;
   const known = detail.rows.filter((r) => r.calories !== null).length;
   const unknown = detail.rows.length - known;
+  const caloriesUnknown = isCalorieEstimateUnavailable(recipe.ingredients);
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -162,13 +163,21 @@ export default function RecipeDetailPage() {
           <span className="rounded bg-brand-50 px-2 py-1 text-brand-700">
             {format(t.detail.servings, { n: recipe.servings })}
           </span>
-          <span className="rounded bg-brand-50 px-2 py-1 text-brand-700">
-            {format(t.detail.totalCal, { n: totalCal })}
-          </span>
-          <span className="rounded bg-brand-50 px-2 py-1 text-brand-700">
-            {format(t.detail.perCal, { n: perServing.calories })}
-          </span>
-          {dailyPct !== null && (
+          {caloriesUnknown ? (
+            <span className="rounded bg-gray-100 px-2 py-1 text-gray-600" data-testid="calorie-unavailable">
+              {t.common.calorieUnavailable}
+            </span>
+          ) : (
+            <>
+              <span className="rounded bg-brand-50 px-2 py-1 text-brand-700">
+                {format(t.detail.totalCal, { n: totalCal })}
+              </span>
+              <span className="rounded bg-brand-50 px-2 py-1 text-brand-700">
+                {format(t.detail.perCal, { n: perServing.calories })}
+              </span>
+            </>
+          )}
+          {dailyPct !== null && !caloriesUnknown && (
             <span className="rounded bg-amber-50 px-2 py-1 text-amber-700">
               {format(t.detail.dailyPct, { n: dailyPct })}
             </span>
@@ -267,8 +276,8 @@ export default function RecipeDetailPage() {
                 <td className="px-3 py-2" colSpan={3}>
                   {format(t.detail.totalRow, { n: recipe.servings })}
                 </td>
-                <td className="px-3 py-2 text-right">{detail.totals.calories} kcal</td>
-                <td className="px-3 py-2 text-right">{detail.totals.protein} g</td>
+                <td className="px-3 py-2 text-right">{caloriesUnknown ? "—" : `${detail.totals.calories} kcal`}</td>
+                <td className="px-3 py-2 text-right">{caloriesUnknown ? "—" : `${detail.totals.protein} g`}</td>
               </tr>
             </tbody>
           </table>
@@ -282,16 +291,21 @@ export default function RecipeDetailPage() {
             {format(t.detail.unknown, { n: unknown })}
           </p>
         )}
+        {caloriesUnknown && (
+          <p className="mt-1 text-xs text-gray-500" data-testid="calorie-unavailable-note">
+            {t.common.calorieUnavailable}
+          </p>
+        )}
 
         <h2 className="mt-6 text-base font-bold text-gray-900">
           {t.detail.macroTitle}
         </h2>
         <div className="mt-2 grid grid-cols-4 gap-2 text-center">
           {[
-            [t.detail.calTotal, `${detail.totals.calories} kcal`],
-            [t.detail.protein, `${detail.totals.protein} g`],
-            [t.detail.carbs, `${detail.totals.carbs} g`],
-            [t.detail.fat, `${detail.totals.fat} g`],
+            [t.detail.calTotal, caloriesUnknown ? "—" : `${detail.totals.calories} kcal`],
+            [t.detail.protein, caloriesUnknown ? "—" : `${detail.totals.protein} g`],
+            [t.detail.carbs, caloriesUnknown ? "—" : `${detail.totals.carbs} g`],
+            [t.detail.fat, caloriesUnknown ? "—" : `${detail.totals.fat} g`],
           ].map(([label, value]) => (
             <div
               key={label}
@@ -304,10 +318,10 @@ export default function RecipeDetailPage() {
         </div>
         <div className="mt-2 grid grid-cols-4 gap-2 text-center">
           {[
-            [t.detail.perCalLabel, `${perServing.calories} kcal`],
-            [t.detail.perProtein, `${perServing.protein} g`],
-            [t.detail.perCarbs, `${perServing.carbs} g`],
-            [t.detail.perFat, `${perServing.fat} g`],
+            [t.detail.perCalLabel, caloriesUnknown ? "—" : `${perServing.calories} kcal`],
+            [t.detail.perProtein, caloriesUnknown ? "—" : `${perServing.protein} g`],
+            [t.detail.perCarbs, caloriesUnknown ? "—" : `${perServing.carbs} g`],
+            [t.detail.perFat, caloriesUnknown ? "—" : `${perServing.fat} g`],
           ].map(([label, value]) => (
             <div
               key={label}

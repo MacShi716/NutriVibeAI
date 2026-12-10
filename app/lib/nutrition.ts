@@ -41,6 +41,12 @@ function parseIngredient(raw: string): { name: string; grams: number | null } {
     return { name: raw.trim(), grams: null };
   }
   const name = match[1].trim();
+  const rest = raw.slice(match[0].length).trim();
+  // "1 盒", "1 枚", "10 只", "1 包（约10-15个）": a Chinese count word the table does not
+  // convert. Reading the bare number as grams would turn "1 盒豆腐" into 1 g.
+  if (!(match[4] ?? "") && /^[盒枚包只瓣片棵把支滴碗盘袋块根条]/.test(rest)) {
+    return { name, grams: null };
+  }
   let value = parseFloat(match[2]);
   const denom = match[3] ? parseFloat(match[3]) : 0;
   if (denom > 0) value = value / denom; // fractions such as "1/2"
@@ -75,7 +81,14 @@ function parseIngredient(raw: string): { name: string; grams: number | null } {
 }
 
 // AI 가 쓰는 흔한 표기를 내부 데이터 이름으로 대응시킨다
-const NAME_SYNONYMS: Record<string, string> = { 계란: "달걀" };
+// Nutrition-table lookups only (does not touch ingredient matching).
+const NAME_SYNONYMS: Record<string, string> = {
+  계란: "달걀",
+  삼겹살: "돼지고기", // alias.ts maps 五花肉 -> 삼겹살, which has no nutrition row
+  油: "식용유",
+  植物油: "식용유",
+  冷饭: "쌀", // cooked rice
+};
 
 export function lookupNutrition(name: string): NutritionRow | undefined {
   const exact = DATA.find((row) => row.name === name);
@@ -93,6 +106,25 @@ export function lookupNutrition(name: string): NutritionRow | undefined {
     }
   }
   return best;
+}
+
+/**
+ * Seasonings, aromatics and water. Their calories alone do not make a dish estimate:
+ * a plate of 麻婆豆腐 whose tofu and pork were not counted is not a 5 kcal dish.
+ */
+const CONDIMENT_NAME =
+  /(盐|糖|冰糖|砂糖|生抽|老抽|酱油|豉油|醋|料酒|黄酒|淀粉|味精|味素|鸡精|胡椒|花椒|蚝油|豆瓣酱|豆豉|辣椒油|香辣酱|藤椒油|芥末|五香粉|八角|香叶|桂皮|茴香|孜然|番茄酱|蛋黄酱|美乃滋|沙拉酱|^(?:食用|植物|色拉)?油$|^(?:香|芝麻)油$|^(?:饮用|热|清|凉|开)?水$|^(?:小|香)?葱(?:花)?$|^(?:生)?姜(?:片)?$|^(?:大)?蒜(?:瓣|末|蓉)?$|香菜|可乐|\boil\b|soy sauce|vinegar|\bsalt\b|sugar|pepper|seasoning|broth|bouillon|water|garlic|extract|baking powder|baking soda|간장|소금|설탕|식초|참기름|식용유|올리브오일|후추|마늘|대파)/i;
+
+/**
+ * True when no main ingredient (anything that is not a seasoning, aromatic or water)
+ * contributed calories, so the total would read as a real but misleadingly low number
+ * such as "0 kcal". Callers show "无法估算" instead of the number.
+ */
+export function isCalorieEstimateUnavailable(ingredients: RecipeIngredient[]): boolean {
+  const { rows } = calcNutritionDetail(ingredients);
+  return !rows.some(
+    (row) => row.calories !== null && row.calories > 0 && !CONDIMENT_NAME.test(row.name.trim())
+  );
 }
 
 function calcNutrition(ingredients: RecipeIngredient[]) {
