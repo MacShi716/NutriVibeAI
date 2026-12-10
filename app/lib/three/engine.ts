@@ -60,8 +60,22 @@ function hashName(text: string): number {
 }
 
 /** One mesh (or small group) for a single chunk of an ingredient. */
+function isOnion(name: string): boolean {
+  const n = name.toLowerCase();
+  return ["양파", "onion", "葱头", "洋葱"].some((w) => n.includes(w.toLowerCase()));
+}
+
 function chunkMesh(piece: IngredientPiece, rnd: () => number): THREE.Object3D {
   const m = mat(piece.color);
+  if (isOnion(piece.name)) {
+    const g = new THREE.Group();
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.22, 18, 14), m);
+    bulb.scale.set(1, 0.92, 1);
+    const top = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.12, 8), mat("#6b9a4a"));
+    top.position.y = 0.24;
+    g.add(bulb, top);
+    return g;
+  }
   switch (piece.kind) {
     case "mushroom": {
       const g = new THREE.Group();
@@ -73,9 +87,21 @@ function chunkMesh(piece: IngredientPiece, rnd: () => number): THREE.Object3D {
       return g;
     }
     case "egg": {
-      const e = new THREE.Mesh(new THREE.SphereGeometry(0.2, 20, 14), m);
-      e.scale.set(1, 1.28, 1);
-      return e;
+      const g = new THREE.Group();
+      const shell = new THREE.Mesh(
+        new THREE.SphereGeometry(0.2, 20, 14),
+        mat(piece.color, { roughness: 0.45 })
+      );
+      shell.scale.set(1, 1.28, 1);
+      // Darker band around the equator so pale eggs read on the day table.
+      const band = new THREE.Mesh(
+        new THREE.TorusGeometry(0.195, 0.018, 8, 24),
+        mat("#c9a056", { roughness: 0.55 })
+      );
+      band.rotation.x = Math.PI / 2;
+      band.position.y = 0.02;
+      g.add(shell, band);
+      return g;
     }
     case "liquid": {
       const g = new THREE.Group();
@@ -210,9 +236,15 @@ function clearGroup(g: THREE.Group) {
 
 function board(): THREE.Group {
   const g = new THREE.Group();
-  const top = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.14, 2.1), mat("#c99a63", { roughness: 0.8 }));
-  top.position.y = -0.07;
-  g.add(top);
+  // Slightly deeper wood so pale ingredients (egg/tofu/rice) separate in day mode.
+  const top = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.16, 2.1), mat("#b8884e", { roughness: 0.82 }));
+  top.position.y = -0.08;
+  const juice = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.025, 8, 40), mat("#a07440", { roughness: 0.9 }));
+  juice.rotation.x = Math.PI / 2;
+  juice.position.y = 0.01;
+  const edge = new THREE.Mesh(new THREE.BoxGeometry(3.25, 0.04, 2.15), mat("#9a6f3c", { roughness: 0.85 }));
+  edge.position.y = -0.17;
+  g.add(top, juice, edge);
   return g;
 }
 
@@ -298,11 +330,29 @@ function burner(): THREE.Group {
 
 function knife(): THREE.Group {
   const g = new THREE.Group();
-  const blade = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.34, 0.03), mat("#dfe4ea", { metalness: 0.85, roughness: 0.2 }));
-  const handle = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.14, 0.1), mat("#3b2a20"));
-  handle.position.x = 0.78;
-  handle.position.y = 0.08;
-  g.add(blade, handle);
+  const steel = mat("#f2f5f8", { metalness: 0.92, roughness: 0.16 });
+  // Profile in X/Y facing the camera (thin in Z), pointed tip on the left.
+  const shape = new THREE.Shape();
+  shape.moveTo(0.5, -0.02);
+  shape.lineTo(0.5, 0.2);
+  shape.quadraticCurveTo(0.1, 0.22, -0.35, 0.14);
+  shape.lineTo(-0.85, 0.02);
+  shape.lineTo(-0.85, -0.02);
+  shape.lineTo(0.5, -0.02);
+  const blade = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(shape, { depth: 0.05, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 1 }),
+    steel
+  );
+  blade.position.z = -0.025;
+  const bolster = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.28, 0.12), mat("#5c6570", { metalness: 0.75, roughness: 0.3 }));
+  bolster.position.set(0.58, 0.08, 0);
+  const handle = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.42, 4, 10), mat("#3b2416", { roughness: 0.8 }));
+  handle.rotation.z = Math.PI / 2;
+  handle.position.set(0.95, 0.08, 0);
+  const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.12, 8), mat("#d4af37", { metalness: 0.85 }));
+  pin.rotation.x = Math.PI / 2;
+  pin.position.set(0.82, 0.08, 0);
+  g.add(blade, bolster, handle, pin);
   return g;
 }
 
@@ -392,7 +442,7 @@ function bubbleField(count: number, radius: number, color = "#ffffff"): THREE.Gr
 // ---------- stage ----------
 
 export function createStage(canvas: HTMLCanvasElement, opts: StageOptions): StageController {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "low-power" });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "low-power", preserveDrawingBuffer: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -455,7 +505,7 @@ export function createStage(canvas: HTMLCanvasElement, opts: StageOptions): Stag
     lamp.color.copy(warm);
     lamp.intensity = dark ? 9 : 0;
     fill.color.copy(warm).lerp(new THREE.Color("#ffffff"), 0.5);
-    fill.intensity = dark ? 0.9 : 0.25;
+    fill.intensity = dark ? 0.9 : 0.45;
     scene.environmentIntensity = dark ? 0.55 : 0.2;
     (contact.material as THREE.MeshBasicMaterial).opacity = dark ? 0.22 : 0.05;
   }
@@ -494,9 +544,15 @@ export function createStage(canvas: HTMLCanvasElement, opts: StageOptions): Stag
       holder.userData.index = i;
       holder.userData.baseY = 0;
       if (showLabels) {
+        // Only the selected ingredient gets a floating tag. Always-on tags used
+        // to park 「소금」 on top of 「달걀」; the legend + picked chip already
+        // name every piece.
         const s = labelSprite(p.name, dark);
-        s.position.set(0, 0.62 * p.scale + 0.28, 0);
+        s.position.set(0, Math.max(1.25, 0.9 * p.scale + 0.85), 0.45);
         s.name = "label";
+        s.visible = highlighted === i;
+        (s.material as THREE.SpriteMaterial).depthTest = false;
+        s.renderOrder = 10;
         holder.add(s);
       }
       content.add(holder);
@@ -549,19 +605,26 @@ export function createStage(canvas: HTMLCanvasElement, opts: StageOptions): Stag
     switch (action) {
       case "cut": {
         content.add(board());
+        // Spare bits on the side so the board does not look empty.
+        const scraps = bubbleField(10, 0.55, "#d8b48a");
+        scraps.position.set(0.95, 0.04, 0.55);
+        scraps.scale.set(0.55, 0.25, 0.55);
+        content.add(scraps);
         const k = knife();
-        k.position.set(0.25, 0.6, 0.15);
+        k.position.set(0.15, 0.55, 0.35);
+        k.rotation.set(-0.35, 0.55, -0.2);
         content.add(k);
-        nodes.forEach((n, i) => n.position.set(-0.9 + i * 0.55, 0.02, -0.2));
+        nodes.forEach((n, i) => n.position.set(-0.85 + i * 0.5, 0.04, -0.15 + (i % 2) * 0.2));
         updater = (t) => {
           const chop = Math.abs(Math.sin(t * 5));
-          k.position.y = 0.25 + chop * 0.5;
-          k.position.x = 0.1 + Math.sin(t * 0.8) * 0.45;
+          k.position.y = 0.28 + chop * 0.55;
+          k.position.x = 0.05 + Math.sin(t * 0.8) * 0.5;
+          k.rotation.z = -0.2 - chop * 0.25;
           nodes.forEach((n, i) => {
             n.children.forEach((c, j) => {
               c.position.x += ((j - n.children.length / 2) * 0.05 * Math.min(1, t * 0.4) - c.position.x * 0.02) * 0.05;
             });
-            n.position.y = 0.02 + (Math.abs(k.position.x - n.position.x) < 0.3 && chop < 0.2 ? 0.04 : 0);
+            n.position.y = 0.04 + (Math.abs(k.position.x - n.position.x) < 0.3 && chop < 0.2 ? 0.05 : 0);
             n.rotation.y = i * 0.6;
           });
         };
@@ -760,12 +823,23 @@ export function createStage(canvas: HTMLCanvasElement, opts: StageOptions): Stag
         break;
       }
       default: {
-        content.add(board());
+        // Prep used to be an empty board; show a mixing bowl + whisk so the
+        // demo still looks like cooking when a step falls through.
+        const b = bowl("#f3efe6", 0.9);
+        content.add(b);
+        const w = whisk();
+        w.position.set(0.85, 0.15, 0.2);
+        w.rotation.z = -0.4;
+        content.add(w);
         updater = (t) => {
           nodes.forEach((n, i) => {
-            n.position.set(-0.9 + i * 0.6, 0.05 + Math.max(0, Math.sin(t * 2 + i)) * 0.15, 0);
-            n.rotation.y = t * 0.5 + i;
+            const [x, z] = spread(i, 0.35);
+            n.position.set(x, 0.55 + Math.sin(t * 2.2 + i) * 0.06, z);
+            n.rotation.y = t * 0.7 + i;
+            n.scale.setScalar((n.userData.piece as IngredientPiece)?.scale * 0.7 || 0.7);
           });
+          w.rotation.y = t * 3;
+          w.position.y = 0.2 + Math.abs(Math.sin(t * 4)) * 0.15;
         };
       }
     }
@@ -1024,6 +1098,10 @@ export function createStage(canvas: HTMLCanvasElement, opts: StageOptions): Stag
     },
     highlight(index) {
       highlighted = index;
+      pieceNodes.forEach((h, i) => {
+        const lab = h.getObjectByName("label");
+        if (lab) lab.visible = highlighted === i;
+      });
       requestRender();
     },
     dispose() {

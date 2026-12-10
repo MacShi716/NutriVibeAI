@@ -51,6 +51,11 @@ describe("recipe 3D model", () => {
     assert.equal(classifyStep("Simmer until thick."), "simmer");
     assert.equal(classifyStep("Plate and serve warm."), "plate");
     assert.equal(classifyStep("Steam for 10 minutes."), "steam");
+    assert.equal(classifyStep("달걀을 풀고 소금으로 간을 한다."), "mix");
+    assert.equal(classifyStep("소금을 살짝 뿌린다."), "mix");
+    assert.equal(classifyStep("풀기 시작하면 양파를 넣고 섞는다."), "mix");
+    assert.equal(classifyStep("두부를 사각으로 썰어 절여줍니다."), "cut");
+    assert.equal(classifyStep("두부를 소금에 절여줍니다."), "marinate");
   });
 
   for (const lib of LIBS) {

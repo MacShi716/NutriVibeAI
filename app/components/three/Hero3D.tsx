@@ -26,10 +26,10 @@ export default function Hero3D({ names }: { names: string[] }) {
       cancelIdleCallback?: (id: number) => void;
     };
     if (w.requestIdleCallback) {
-      const id = w.requestIdleCallback(() => setIdle(true), { timeout: 1500 });
+      const id = w.requestIdleCallback(() => setIdle(true), { timeout: 800 });
       return () => w.cancelIdleCallback?.(id);
     }
-    const id = window.setTimeout(() => setIdle(true), 600);
+    const id = window.setTimeout(() => setIdle(true), 400);
     return () => window.clearTimeout(id);
   }, []);
   const sample = names.length === 0;
