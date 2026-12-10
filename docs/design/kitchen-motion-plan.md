@@ -117,3 +117,12 @@ Tailwind `brand-600` 从 `#23825A` 改为 `#1E7650`（原值在暖色底上只�
 Impeccable 检测：对源码和运行页面扫描，剩下两条。「奶油色背景」是有意保留的早餐桌配色；「卡片套卡片」出现在首页表单内的提示块，保留，因为它们是表单分组。
 
 没处理：句内小链接（如「프로필의 백업」）保持行内样式；周计划、收藏、游戏页只做了统一圆角和控件样式，没有重排。
+
+## Fix (2026-12-10): hero plate keeps what you put on it
+
+- Removed the idle demo that flew tokens onto the plate and threw them all back after 3.
+- Tap = put on the plate; tap again = take off. Nothing moves on or off without a tap.
+- Plated items use `plateSlots(n)` (centre / ring / centre + ring), scaled down as more are added, so up to 10 fit without overlap; they turn with the plate.
+- Placement is kept in `sessionStorage` (`nv-hero-plate`) and filtered against the current ingredient list, so it survives re-render, theme switch, resize and remount. Removing an ingredient below also takes it off the plate.
+- Reduced motion: positions snap (the hero is hidden under reduced motion anyway).
+- Test: `app/lib/plate-slots.test.ts`.
