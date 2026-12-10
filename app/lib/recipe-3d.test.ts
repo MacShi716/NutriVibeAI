@@ -14,7 +14,7 @@ import {
 type Lib = { name: string; recipes: { title: string; ingredients: { name: string; amount: string }[]; steps: string[] }[] };
 
 const LIBS: Lib[] = [
-  { name: "ko", recipes: TEMPLATES },
+  { name: "ko", recipes: TEMPLATES.map((t) => ({ title: t.title, ingredients: t.build(2), steps: t.steps })) },
   { name: "zh", recipes: ZH_RECIPES },
   { name: "en", recipes: EN_RECIPES },
 ];

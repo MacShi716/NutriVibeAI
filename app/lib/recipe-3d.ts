@@ -334,19 +334,26 @@ type ActionRule = { action: CookAction; words: readonly string[] };
 
 // Checked in order. Later steps with several verbs pick the most visual one first.
 const ACTION_RULES: readonly ActionRule[] = [
-  { action: "plate", words: ["담아", "담는", "담고", "올려 완성", "곁들", "완성", "plate", "serve", "garnish", "transfer to a plate", "装盘", "盛出", "盛入", "出锅", "装碗"] },
+  { action: "plate", words: ["담아", "담는", "담고", "마무리", "올려 완성", "곁들", "완성", "plate", "serve", "garnish", "transfer to a plate", "装盘", "盛出", "盛入", "出锅", "装碗", "捞出", "关火", "top with", "sprinkle", "arrange", "spread", "drizzle"] },
   { action: "bake", words: ["오븐", "굽는다", "에어프라이", "bake", "oven", "roast", "air fry", "air-fry", "烤箱", "烘烤", "烤"] },
   { action: "steam", words: ["찐다", "쪄", "찜기", "찜통", "steam", "蒸"] },
   { action: "grill", words: ["석쇠", "그릴", "grill", "broil", "barbecue", "烧烤", "煎烤"] },
-  { action: "fry", words: ["볶", "튀기", "부치", "지지", "굽", "구워", "팬", "stir-fry", "stir fry", "sauté", "saute", "fry", "pan", "sear", "brown", "skillet", "wok", "炒", "煎", "炸", "爆", "锅中"] },
-  { action: "simmer", words: ["졸이", "졸여", "약불", "뭉근", "simmer", "reduce", "stew", "braise", "炖", "焖", "煨", "小火", "收汁"] },
+  { action: "fry", words: ["볶", "튀기", "부치", "지지", "굽", "구워", "팬", "stir-fry", "stir fry", "sauté", "saute", "fry", "pan", "sear", "brown", "skillet", "wok", "炒", "煎", "炸", "爆", "锅中", "热锅", "下锅", "入锅"] },
+  { action: "simmer", words: ["졸이", "졸여", "조린", "조려", "조리다", "자작", "약불", "뭉근", "simmer", "reduce", "stew", "braise", "炖", "焖", "煨", "小火", "收汁"] },
   { action: "boil", words: ["끓", "삶", "데치", "boil", "blanch", "poach", "cook the pasta", "cook the noodles", "煮", "焯", "烧开", "沸"] },
   { action: "blend", words: ["갈아", "믹서", "블렌더", "blend", "puree", "purée", "smoothie", "榨", "打成", "搅拌机"] },
   { action: "marinate", words: ["재워", "재운", "밑간", "marinate", "season and rest", "腌"] },
   { action: "mix", words: ["섞", "버무", "무치", "풀어", "젓", "mix", "toss", "whisk", "stir", "combine", "beat", "fold", "拌", "搅", "调匀", "混合", "打散"] },
-  { action: "cut", words: ["썰", "자르", "다지", "채 썰", "채썰", "깍둑", "손질", "chop", "slice", "dice", "cut", "mince", "julienne", "shred", "peel", "切", "剁", "丝", "丁", "片", "削"] },
-  { action: "wash", words: ["씻", "헹구", "불리", "물에 담", "wash", "rinse", "soak", "drain", "洗", "冲", "泡", "沥"] },
+  { action: "cut", words: ["썰", "썬다", "썬 ", "자르", "잘라", "다지", "다진다", "깎", "채 썰", "채썰", "깍둑", "손질", "chop", "slice", "dice", "cut", "mince", "julienne", "shred", "peel", "切", "剁", "丝", "丁", "片", "削", "去皮", "撕"] },
+  { action: "wash", words: ["씻", "헹구", "불리", "불려", "핏물", "물에 담", "wash", "rinse", "soak", "drain", "洗", "冲", "泡", "沥"] },
   { action: "rest", words: ["식혀", "식힌", "냉장", "두었다", "chill", "cool", "rest", "refrigerate", "let stand", "冷却", "放凉", "冷藏", "静置"] },
+];
+
+// Generic verbs, checked only when nothing more specific matched.
+const LOW_RULES: readonly ActionRule[] = [
+  { action: "simmer", words: ["냄비", "국물", "육수", "cook for", "cook until", "heat", "warm", "加热", "汤"] },
+  { action: "fry", words: ["익으면", "익힌", "익혀", "cook", "油"] },
+  { action: "mix", words: ["넣", "붓", "뿌려", "간하", "add", "pour", "season", "加入", "放入", "倒入", "加", "盐", "酱"] },
 ];
 
 export function classifyStep(text: string): CookAction {
@@ -354,6 +361,9 @@ export function classifyStep(text: string): CookAction {
   // Pick the earliest-mentioned verb among matching rules so "썰어 볶는다" reads as cut first only
   // when nothing more visual is present: we prefer rule order, then position as tie-breaker.
   for (const rule of ACTION_RULES) {
+    if (rule.words.some((w) => t.includes(lower(w)))) return rule.action;
+  }
+  for (const rule of LOW_RULES) {
     if (rule.words.some((w) => t.includes(lower(w)))) return rule.action;
   }
   return "prep";
