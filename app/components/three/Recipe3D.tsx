@@ -161,7 +161,7 @@ export default function Recipe3D({ recipe, step, onStep }: Props) {
   );
 
   return (
-    <section className="nv-r3d" data-testid="recipe-3d" data-r3d-mode={use3d ? "webgl" : "static"}>
+    <section className="nv-r3d" data-testid="recipe-3d" data-r3d-mode={use3d ? "webgl" : "static"} data-r3d-action={current?.action ?? ""}>
       <div className="nv-r3d__head">
         <h2 className="text-base font-bold text-gray-900">{t.three.title}</h2>
         <div className="nv-r3d__tabs" role="tablist">
