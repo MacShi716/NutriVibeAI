@@ -47,6 +47,7 @@ export const ko = {
     kcal: "{n} kcal",
     loading: "불러오는 중입니다.",
     nutritionReference: "영양 정보는 참고용입니다.",
+    calorieUnavailable: "열량을 추정할 수 없습니다",
     enterConditions: "조건 입력하러 가기",
     backToRecipes: "레시피로 돌아가기",
     generating: "생성 중...",
@@ -324,6 +325,7 @@ export const ko = {
     goal: "목표 열량 {n} kcal",
     summary: "오늘의 식단 열량 요약",
     summaryMeta: "{count}개 합계 약 {total} kcal · 평균 약 {avg} kcal",
+    summaryPartial: "{count}개 합계 약 {total} kcal · 평균 약 {avg} kcal({unknown}개는 추정할 수 없어 제외했습니다)",
     goalPct: "목표 대비 {n}%",
     noMatchTitle: "죄송합니다. 일치하는 레시피를 찾지 못했습니다.",
     noMatchBody:
