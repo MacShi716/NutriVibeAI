@@ -356,6 +356,79 @@ function knife(): THREE.Group {
   return g;
 }
 
+/** Local x of the blade tip in knife(); the cut pivot is placed on the tip. */
+const KNIFE_TIP_X = 0.85;
+
+/** Horizontal inner radius of the mixing bowl at height y (bowl radius 0.95, centre y 0.874). */
+function bowlInnerRadius(y: number, radius = 0.95): number {
+  const centre = radius * 0.92;
+  if (y >= centre) return radius;
+  const dy = y - centre;
+  return Math.sqrt(Math.max(0, radius * radius - dy * dy));
+}
+
+/**
+ * Keeps an ingredient group inside the mixing bowl. Checks the group's bounds
+ * at their lowest and widest points against the bowl's curved wall and moves
+ * the group inward / upward until everything is inside.
+ */
+/**
+ * Union of the geometry bounds of obj and its children, expressed in the local
+ * space of `space` (ignores any rotation above `space`, e.g. drag rotation).
+ */
+function boundsInSpace(obj: THREE.Object3D, space: THREE.Object3D): THREE.Box3 {
+  obj.updateWorldMatrix(true, true);
+  space.updateWorldMatrix(true, false);
+  const inv = new THREE.Matrix4().copy(space.matrixWorld).invert();
+  const out = new THREE.Box3();
+  const m = new THREE.Matrix4();
+  obj.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh || !mesh.geometry || (o as THREE.Sprite).isSprite) return;
+    if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+    const bb = mesh.geometry.boundingBox;
+    if (!bb) return;
+    m.multiplyMatrices(inv, mesh.matrixWorld);
+    out.union(bb.clone().applyMatrix4(m));
+  });
+  return out;
+}
+
+/**
+ * Keeps an ingredient group inside the mixing bowl. The bowl is the lower half
+ * of a sphere (radius 0.95, centre y 0.874), so it narrows toward the bottom.
+ * Bounds are measured in content space so drag rotation does not skew them.
+ */
+function keepInsideBowl(n: THREE.Object3D, space: THREE.Object3D, bowlRadius = 0.95) {
+  const rim = bowlRadius * 0.92;
+  const bottom = rim - bowlRadius + 0.05;
+  for (let iter = 0; iter < 8; iter += 1) {
+    const box = boundsInSpace(n, space);
+    if (box.isEmpty()) return;
+    if (box.min.y < bottom) {
+      n.position.y += bottom - box.min.y;
+      continue;
+    }
+    let reach = 0;
+    for (const x of [box.min.x, box.max.x]) {
+      for (const z of [box.min.z, box.max.z]) reach = Math.max(reach, Math.hypot(x, z));
+    }
+    const allowed = bowlInnerRadius(box.min.y, bowlRadius) - 0.04;
+    if (reach <= allowed) return;
+    const cx = (box.min.x + box.max.x) / 2;
+    const cz = (box.min.z + box.max.z) / 2;
+    const rc = Math.hypot(cx, cz);
+    if (rc < 0.03) {
+      // Centred but too wide for this height: move up into the wider part.
+      n.position.y += 0.06;
+      continue;
+    }
+    const step = Math.min(rc, reach - allowed);
+    n.position.x -= (cx / rc) * step;
+    n.position.z -= (cz / rc) * step;
+  }
+}
+
 function whisk(): THREE.Group {
   const g = new THREE.Group();
   const wire = mat("#cfd5db", { metalness: 0.8, roughness: 0.25 });
@@ -512,8 +585,10 @@ export function createStage(canvas: HTMLCanvasElement, opts: StageOptions): Stag
 
   function frameCamera() {
     if (mode === "hero") {
+      // Aim lower so the plate and orbiting ingredients sit in the upper part of
+      // the hero canvas, which is the part visible on the first screen.
       camera.position.set(0, 3.6, 6.4);
-      camera.lookAt(0, 0.35, 0);
+      camera.lookAt(0, -0.75, 0);
     } else if (mode === "steps") {
       camera.position.set(0, 2.7, 4.1);
       camera.lookAt(0, 0.45, 0);
@@ -548,7 +623,12 @@ export function createStage(canvas: HTMLCanvasElement, opts: StageOptions): Stag
         // to park 「소금」 on top of 「달걀」; the legend + picked chip already
         // name every piece.
         const s = labelSprite(p.name, dark);
-        s.position.set(0, Math.max(1.25, 0.9 * p.scale + 0.85), 0.45);
+        // Anchor the tag by its bottom edge, just above the top of this
+        // ingredient, on its own axis. The old fixed offset (y >= 1.25, z 0.45)
+        // floated 「소금」 into the empty top-right of the canvas.
+        s.center.set(0.5, 0);
+        const top = new THREE.Box3().setFromObject(g).max.y;
+        s.position.set(0, (Number.isFinite(top) ? top : 0.4) + 0.08, 0);
         s.name = "label";
         s.visible = highlighted === i;
         (s.material as THREE.SpriteMaterial).depthTest = false;
@@ -610,21 +690,25 @@ export function createStage(canvas: HTMLCanvasElement, opts: StageOptions): Stag
         scraps.position.set(0.95, 0.04, 0.55);
         scraps.scale.set(0.55, 0.25, 0.55);
         content.add(scraps);
+        // Rocking chop: the blade tip stays on the food while the heel lifts and
+        // drops. The old pose tilted the blade (tip high, off to the side) so the
+        // knife looked like it floated above the board.
         const k = knife();
-        k.position.set(0.15, 0.55, 0.35);
-        k.rotation.set(-0.35, 0.55, -0.2);
-        content.add(k);
-        nodes.forEach((n, i) => n.position.set(-0.85 + i * 0.5, 0.04, -0.15 + (i % 2) * 0.2));
+        k.position.set(KNIFE_TIP_X, 0, 0); // blade tip sits at the pivot origin
+        const pivot = new THREE.Group();
+        pivot.add(k);
+        pivot.position.set(-0.75, 0.24, -0.05);
+        pivot.rotation.y = 0.18;
+        content.add(pivot);
+        nodes.forEach((n, i) => n.position.set(-0.62 + i * 0.55, 0.02, -0.08 + (i % 2) * 0.12));
         updater = (t) => {
           const chop = Math.abs(Math.sin(t * 5));
-          k.position.y = 0.28 + chop * 0.55;
-          k.position.x = 0.05 + Math.sin(t * 0.8) * 0.5;
-          k.rotation.z = -0.2 - chop * 0.25;
+          pivot.rotation.z = 0.03 + chop * 0.36;
           nodes.forEach((n, i) => {
             n.children.forEach((c, j) => {
               c.position.x += ((j - n.children.length / 2) * 0.05 * Math.min(1, t * 0.4) - c.position.x * 0.02) * 0.05;
             });
-            n.position.y = 0.04 + (Math.abs(k.position.x - n.position.x) < 0.3 && chop < 0.2 ? 0.05 : 0);
+            n.position.y = 0.02;
             n.rotation.y = i * 0.6;
           });
         };
@@ -667,10 +751,13 @@ export function createStage(canvas: HTMLCanvasElement, opts: StageOptions): Stag
         updater = (t) => {
           nodes.forEach((n, i) => {
             const a = t * 2.2 + (i / Math.max(1, nodes.length)) * TAU;
-            n.position.set(Math.cos(a) * 0.45, 0.32 + Math.sin(t * 3 + i) * 0.05, Math.sin(a) * 0.45);
+            // Small orbit, higher in the bowl; keepInsideBowl then corrects any
+            // frame where a large piece (egg cluster) would poke through the wall.
+            n.position.set(Math.cos(a) * 0.16, 0.42 + Math.sin(t * 3 + i) * 0.04, Math.sin(a) * 0.16);
             n.rotation.y = -a;
+            keepInsideBowl(n, content);
           });
-          w.position.set(Math.cos(t * 3) * 0.25, 0.2, Math.sin(t * 3) * 0.25);
+          w.position.set(Math.cos(t * 3) * 0.15, 0.3, Math.sin(t * 3) * 0.15);
           w.rotation.z = Math.sin(t * 3) * 0.25;
           if (dust) {
             dust.children.forEach((d) => {

@@ -2,7 +2,9 @@ import { readStoredLocale } from "@/i18n/locale";
 import { parseConditions } from "./conditions";
 import { isIsoDate } from "./dates";
 import { finalizeRecipes, recipesFromLibrary } from "./gemini";
+import { localeOf } from "./recipe-library";
 import { ensurePlanRecipeIds, ensureRecipeIds } from "./recipe-ids";
+import { alignResultLanguage } from "./recipe-language";
 import { HAS_RELAY, RELAY_URL, STATIC_HOST } from "./host";
 import { createWeeklyPlan, swapWeeklyMeal, type PinnedMeal } from "./mealplan";
 import { orderIngredientsForGeneration } from "./pantry";
@@ -154,7 +156,7 @@ export async function requestRecipes(
       const finalized = finalizeRecipes(ensureRecipeIds(incoming), generation);
       return {
         ok: true,
-        result: {
+        result: alignResultLanguage({
           conditions: check.data,
           recipes: finalized.recipes,
           warnings: [...(Array.isArray(remote.data.warnings) ? remote.data.warnings : []), ...finalized.warnings],
@@ -162,7 +164,7 @@ export async function requestRecipes(
           provider: remote.data.provider === "zhipu" ? "zhipu" : remote.data.usedMock ? "mock" : "zhipu",
           generatedAt: typeof remote.data.generatedAt === "string" ? remote.data.generatedAt : new Date().toISOString(),
           locale: generation.locale,
-        },
+        }, localeOf(generation)),
       };
     }
   } else {
