@@ -406,7 +406,7 @@ export function createStage(canvas: HTMLCanvasElement, opts: StageOptions): Stag
   const root = new THREE.Group(); // rotated by dragging
   scene.add(root);
   const contact = new THREE.Mesh(
-    new THREE.CircleGeometry(2.4, 48),
+    new THREE.CircleGeometry(1.9, 48),
     new THREE.MeshBasicMaterial({ color: "#000000", transparent: true, opacity: 0.08 })
   );
   contact.rotation.x = -Math.PI / 2;
@@ -433,7 +433,7 @@ export function createStage(canvas: HTMLCanvasElement, opts: StageOptions): Stag
     ambient.groundColor.set(dark ? "#2a2f3a" : "#b9a58c");
     key.intensity = dark ? 1.3 : 1.6;
     rim.intensity = dark ? 0.9 : 0.5;
-    (contact.material as THREE.MeshBasicMaterial).opacity = dark ? 0.25 : 0.08;
+    (contact.material as THREE.MeshBasicMaterial).opacity = dark ? 0.22 : 0.05;
   }
 
   function frameCamera() {
@@ -441,10 +441,10 @@ export function createStage(canvas: HTMLCanvasElement, opts: StageOptions): Stag
       camera.position.set(0, 3.6, 6.4);
       camera.lookAt(0, 0.35, 0);
     } else if (mode === "steps") {
-      camera.position.set(0, 3.1, 5.2);
-      camera.lookAt(0, 0.5, 0);
+      camera.position.set(0, 2.7, 4.1);
+      camera.lookAt(0, 0.45, 0);
     } else {
-      camera.position.set(0, 3.4, 5.4);
+      camera.position.set(0, 3.0, 4.6);
       camera.lookAt(0, 0.2, 0);
     }
   }

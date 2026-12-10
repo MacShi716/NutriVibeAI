@@ -315,13 +315,16 @@ export function ingredientPieces(
   const maxGrams = Math.max(1, ...base.map((b) => b.grams));
   return base.map(({ row, kind, grams }) => {
     const look = KIND_LOOK[kind];
+    // Only long roots (carrot, radish) are cones; potatoes, onions and garlic read better as round shapes.
+    const longRoot = /당근|carrot|胡萝卜|萝卜|radish|무$|^무|우엉|burdock/i.test(row.name);
+    const shape: PieceShape = kind === "root" && !longRoot ? "sphere" : look.shape;
     const color = look.colors[hash(row.name) % look.colors.length];
     const count = kind === "leafy" || kind === "grain" || kind === "spice" ? 4 : grams >= maxGrams * 0.6 ? 3 : 2;
     return {
       name: row.name.trim(),
       amount: (row.amount ?? "").trim(),
       kind,
-      shape: look.shape,
+      shape,
       color,
       grams,
       scale: pieceScale(grams, maxGrams),
