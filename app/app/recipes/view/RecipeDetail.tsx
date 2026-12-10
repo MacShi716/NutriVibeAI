@@ -16,6 +16,7 @@ import { isLoggedToday, logRecipeToday, notifyDaily, removeDailyLog } from "@/li
 import CalorieFormula from "@/components/CalorieFormula";
 import DishVisual from "@/components/DishVisual";
 import PortionPrompt from "@/components/PortionPrompt";
+import Recipe3D from "@/components/three/Recipe3D";
 import type { Recipe } from "@/lib/types";
 
 export default function RecipeDetailPage() {
@@ -29,6 +30,7 @@ export default function RecipeDetailPage() {
   const [dailyCal, setDailyCal] = useState<number | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [askPortion, setAskPortion] = useState(false);
+  const [activeStep, setActiveStep] = useState(0);
 
   useEffect(() => {
     const result = storage.getLastResult();
@@ -36,6 +38,7 @@ export default function RecipeDetailPage() {
     const found =
       result?.recipes.find((r) => r.id === id) ?? storage.getFavorites().find((r) => r.id === id) ?? null;
     setRecipe(found);
+    setActiveStep(0);
     setOwnedRaw(result?.conditions.ingredients ?? "");
     setIsFav(found ? storage.isFavorite(found.id) : false);
     setLogged(found ? isLoggedToday(found.id) : false);
@@ -191,6 +194,10 @@ export default function RecipeDetailPage() {
           <DishVisual recipe={recipe} variant="hero" />
         </div>
 
+        <div className="mt-6">
+          <Recipe3D recipe={recipe} step={activeStep} onStep={setActiveStep} />
+        </div>
+
         <h2 className="mt-6 text-base font-bold text-gray-900">{t.detail.ingredients}</h2>
         <ul className="mt-2 grid gap-1.5 sm:grid-cols-2">
           {recipe.ingredients.map((ing, i) => (
@@ -207,11 +214,18 @@ export default function RecipeDetailPage() {
         <h2 className="mt-6 text-base font-bold text-gray-900">{t.detail.steps}</h2>
         <ol className="mt-2 space-y-2">
           {recipe.steps.map((step, i) => (
-            <li key={i} className="flex gap-3 text-sm leading-relaxed">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-600 text-xs font-bold text-white">
-                {i + 1}
-              </span>
-              <span className="pt-0.5">{step}</span>
+            <li key={i} className={`nv-step-row ${activeStep === i ? "is-active" : ""}`} data-testid={`step-row-${i}`}>
+              <button
+                type="button"
+                className="flex w-full gap-3 text-left text-sm leading-relaxed"
+                aria-current={activeStep === i ? "step" : undefined}
+                onClick={() => setActiveStep(i)}
+              >
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-600 text-xs font-bold text-white">
+                  {i + 1}
+                </span>
+                <span className="pt-0.5">{step}</span>
+              </button>
             </li>
           ))}
         </ol>

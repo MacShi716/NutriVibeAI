@@ -5,6 +5,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useUi } from "@/components/UiProvider";
 import { parseLocale } from "@/i18n/locale";
 import CalorieFormula from "@/components/CalorieFormula";
+import NutritionRings from "@/components/three/NutritionRings";
+import TiltCard from "@/components/three/TiltCard";
 import DishVisual from "@/components/DishVisual";
 import PortionPrompt from "@/components/PortionPrompt";
 import { caloriePartsOf } from "@/lib/calories";
@@ -239,17 +241,22 @@ export default function RecipesPage() {
       )}
 
       <div className="nv-stagger grid gap-4 sm:grid-cols-2">
-        {result.recipes.map((r) => {
+        {result.recipes.map((r, idx) => {
           const usage = calcOwnedUsage(r.ingredients, result.conditions.ingredients);
           return (
-            <article
-              key={r.id}
-              className="nv-card nv-card-hover overflow-hidden"
-            >
+            <TiltCard key={r.id} className="nv-card nv-card-hover overflow-hidden">
               <Link href={`/recipes/view?id=${encodeURIComponent(r.id)}`} className="group block p-5">
                 <DishVisual recipe={r} variant="card" className="mb-3" />
                 <h2 className="text-lg font-bold text-gray-900 group-hover:text-brand-700">{r.title}</h2>
                 <p className="mt-1 line-clamp-2 text-sm text-gray-600">{r.description}</p>
+                <NutritionRings
+                  calories={r.nutrition.calories}
+                  protein={r.nutrition.protein}
+                  carbs={r.nutrition.carbs}
+                  fat={r.nutrition.fat}
+                  calorieRef={Math.max(...result.recipes.map((x) => x.nutrition.calories), 1)}
+                  delay={idx * 120}
+                />
                 <div className="mt-3 flex flex-wrap gap-2 text-xs">
                   <span className="rounded bg-brand-50 px-2 py-0.5 text-brand-700">{format(t.recipes.minutes, { n: r.cookMinutes })}</span>
                   <span className="rounded bg-brand-50 px-2 py-0.5 text-brand-700">{format(t.recipes.servings, { n: r.servings })}</span>
@@ -274,7 +281,7 @@ export default function RecipesPage() {
                 {logged[r.id] ? t.recipes.logOn : t.recipes.logOff}
               </button>
               <p className="mt-2 text-[11px] text-gray-400">{t.common.nutritionReference}</p>
-            </article>
+            </TiltCard>
           );
         })}
       </div>

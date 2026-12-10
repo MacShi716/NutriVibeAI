@@ -11,6 +11,8 @@ import { ingredientExpiryMark } from "@/lib/pantry";
 import { buildShoppingList, groupShoppingItems, mergeShoppingItems, type ShoppingItem } from "@/lib/shopping";
 import { storage } from "@/lib/storage";
 import type { PantryItem } from "@/lib/types";
+import Basket3D from "@/components/three/Basket3D";
+import { flyToBasket } from "@/components/three/basket";
 
 export default function ShoppingListPage() {
   const { t } = useUi();
@@ -113,9 +115,12 @@ export default function ShoppingListPage() {
         </div>
       ) : (
         <>
-          <p className="mb-3 text-sm text-gray-600">
-            {format(t.shopping.progress, { checked: checkedCount, total: items.length })}
-          </p>
+          <div className="nv-shop-head mb-3">
+            <p className="text-sm text-gray-600">
+              {format(t.shopping.progress, { checked: checkedCount, total: items.length })}
+            </p>
+            <Basket3D count={checkedCount} total={items.length} />
+          </div>
 
           <div className="space-y-4">
             {groups.map((g) => (
@@ -125,12 +130,15 @@ export default function ShoppingListPage() {
                   {g.items.map((item) => {
                     const expiryMark = ingredientExpiryMark(item.name, pantry);
                     return (
-                      <li key={item.name}>
+                      <li key={item.name} className={item.checked ? "nv-shop-item is-checked" : "nv-shop-item"}>
                         <label className="nv-row flex cursor-pointer items-center gap-3 rounded-lg px-2 py-1.5">
                           <input
                             type="checkbox"
                             checked={item.checked}
-                            onChange={() => toggle(item.name)}
+                            onChange={(e) => {
+                              if (!item.checked) flyToBasket(e.currentTarget, item.name);
+                              toggle(item.name);
+                            }}
                             className="h-4 w-4 accent-brand-600"
                           />
                           <span className={`flex-1 text-sm ${item.checked ? "text-gray-400 line-through" : "text-gray-800"}`}>
