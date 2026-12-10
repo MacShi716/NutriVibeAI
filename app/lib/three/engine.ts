@@ -9,6 +9,7 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { CookAction, IngredientPiece, StepPlan } from "../recipe-3d";
+import { plateSlots } from "./plate-slots";
 
 export type StageMode = "ingredients" | "steps" | "hero";
 
@@ -24,6 +25,10 @@ export type StageOptions = {
   motion: boolean;
   labels?: boolean;
   onPick?: (index: number) => void;
+  /** Hero: ingredient names already on the plate (in placement order). */
+  placed?: string[];
+  /** Hero: called whenever the user puts an ingredient on or takes it off the plate. */
+  onPlacedChange?: (names: string[]) => void;
 };
 
 export type StageController = {
@@ -941,13 +946,23 @@ export function createStage(canvas: HTMLCanvasElement, opts: StageOptions): Stag
     }
   }
 
-  // ----- hero: tokens orbit a plate; tap one and it flies onto the plate -----
-  type Token = { node: THREE.Group; name: string; onPlate: boolean; fly: number; from: THREE.Vector3; slot: number; born: number; dying: number };
+  // ----- hero: tokens orbit a plate; tap one and it flies onto the plate and stays -----
+  // Placement only changes on a tap (tap again to take it back). There is no idle
+  // demo or timer that moves pieces on or off the plate by itself.
+  type Token = { node: THREE.Group; name: string; onPlate: boolean; fly: number; from: THREE.Vector3; order: number; born: number; dying: number };
   const tokens: Token[] = [];
   const ring = new THREE.Group();
   let heroPlate: THREE.Group | null = null;
-  let lastInteract = 0;
-  let nextAuto = 4;
+  let placeCounter = 0;
+  const initialPlaced = opts.placed ?? [];
+
+  function platedTokens(): Token[] {
+    return tokens.filter((k) => k.onPlate && k.dying === 0).sort((a, b) => a.order - b.order);
+  }
+
+  function notifyPlaced() {
+    opts.onPlacedChange?.(platedTokens().map((k) => k.name));
+  }
 
   function buildHero() {
     clearGroup(content);
@@ -959,35 +974,38 @@ export function createStage(canvas: HTMLCanvasElement, opts: StageOptions): Stag
     if (!motion) tokens.forEach((k) => (k.born = -10));
     updater = (t, dt) => {
       ring.rotation.y += dt * 0.25;
-      const plated = tokens.filter((k) => k.onPlate && k.dying === 0);
+      const plated = platedTokens();
+      const slots = plateSlots(plated.length);
+      const spin = heroPlate ? heroPlate.rotation.y : 0;
       tokens.forEach((k, i) => {
         const ringCount = Math.max(1, tokens.length);
         const a = (i / ringCount) * TAU;
         const ringPos = new THREE.Vector3(Math.cos(a) * 2.3, 0.35 + Math.sin(t * 1.8 + i) * 0.12, Math.sin(a) * 2.3);
         // convert ring position into content space
         ringPos.applyAxisAngle(new THREE.Vector3(0, 1, 0), ring.rotation.y);
-        const slotIndex = plated.indexOf(k);
-        const sa = (slotIndex / Math.max(1, plated.length)) * TAU;
-        const platePos = new THREE.Vector3(
-          plated.length === 1 ? 0 : Math.cos(sa) * 0.5,
-          0.16 + (slotIndex % 2) * 0.05,
-          plated.length === 1 ? 0 : Math.sin(sa) * 0.5
-        );
+        const slot = slots[plated.indexOf(k)];
+        // Plated pieces ride along with the slowly turning plate.
+        const platePos = slot
+          ? new THREE.Vector3(slot.x, 0.14, slot.z).applyAxisAngle(new THREE.Vector3(0, 1, 0), spin)
+          : ringPos;
         const target = k.onPlate ? platePos : ringPos;
+        if (!motion) k.fly = 1;
         if (k.fly < 1) {
           k.fly = Math.min(1, k.fly + dt * 1.6);
           const e = 1 - Math.pow(1 - k.fly, 3);
           k.node.position.lerpVectors(k.from, target, e);
           k.node.position.y += Math.sin(e * Math.PI) * 1.4;
           k.node.rotation.y += dt * 8;
+        } else if (!motion) {
+          k.node.position.copy(target);
         } else {
           k.node.position.lerp(target, Math.min(1, dt * 6));
-          k.node.rotation.y += dt * (k.onPlate ? 0.2 : 0.8);
+          k.node.rotation.y += dt * (k.onPlate ? 0.15 : 0.8);
         }
         const age = t - k.born;
         let s = Math.min(1, age * 2.5);
         if (k.dying > 0) s = Math.max(0, 1 - (t - k.dying) * 3);
-        const base = (k.node.userData.piece as IngredientPiece).scale;
+        const base = (k.node.userData.piece as IngredientPiece).scale * (k.onPlate && slot ? slot.scale : 1);
         k.node.scale.setScalar(base * (s < 1 ? 1 - Math.pow(1 - s, 3) : 1));
       });
       for (let i = tokens.length - 1; i >= 0; i -= 1) {
@@ -997,28 +1015,27 @@ export function createStage(canvas: HTMLCanvasElement, opts: StageOptions): Stag
           tokens.splice(i, 1);
         }
       }
-      if (heroPlate) heroPlate.rotation.y += dt * 0.15;
-      // Idle demo: when nobody touches it, ingredients take turns flying onto the plate.
-      if (motion && t - lastInteract > 5 && t > nextAuto && tokens.length > 0) {
-        nextAuto = t + 2.4;
-        const offPlate = tokens.filter((k) => !k.onPlate && k.dying === 0);
-        if (offPlate.length > 0 && plated.length < 3) flyToken(offPlate[Math.floor((t * 7) % offPlate.length)]);
-        else tokens.forEach((k) => k.onPlate && flyToken(k));
-      }
+      if (heroPlate && motion) heroPlate.rotation.y += dt * 0.15;
     };
   }
 
   function flyToken(k: Token) {
     k.from = k.node.position.clone();
     k.onPlate = !k.onPlate;
-    k.fly = 0;
+    if (k.onPlate) k.order = (placeCounter += 1);
+    k.fly = motion ? 0 : 1;
+    notifyPlaced();
   }
 
   function syncTokens(next: IngredientPiece[], initial = false) {
     const t = clock.elapsedTime;
     const names = new Set(next.map((p) => p.name));
+    let removedPlated = false;
     tokens.forEach((k) => {
-      if (!names.has(k.name) && k.dying === 0) k.dying = t;
+      if (!names.has(k.name) && k.dying === 0) {
+        k.dying = t;
+        if (k.onPlate) removedPlated = true;
+      }
     });
     next.forEach((p) => {
       if (tokens.some((k) => k.name === p.name && k.dying === 0)) return;
@@ -1027,8 +1044,20 @@ export function createStage(canvas: HTMLCanvasElement, opts: StageOptions): Stag
       // New ingredients drop in from above: that is the input feedback.
       node.position.set(0, initial ? 0.4 : 3.2, 0);
       content.add(node);
-      tokens.push({ node, name: p.name, onPlate: false, fly: initial ? 1 : 0, from: node.position.clone(), slot: tokens.length, born: t, dying: 0 });
+      const placedAt = initial ? initialPlaced.indexOf(p.name) : -1;
+      tokens.push({
+        node,
+        name: p.name,
+        onPlate: placedAt >= 0,
+        fly: initial || !motion ? 1 : 0,
+        from: node.position.clone(),
+        order: placedAt >= 0 ? placedAt + 1 : 0,
+        born: t,
+        dying: 0,
+      });
     });
+    if (initial) placeCounter = initialPlaced.length;
+    if (removedPlated) notifyPlaced();
   }
 
   // ----- interaction -----
@@ -1058,7 +1087,6 @@ export function createStage(canvas: HTMLCanvasElement, opts: StageOptions): Stag
         if (mode === "hero" && typeof o.userData.tokenName === "string") {
           const tk = tokens.find((k) => k.node === o);
           if (tk) {
-            lastInteract = clock.elapsedTime;
             flyToken(tk);
             opts.onPick?.(pieces.findIndex((p) => p.name === tk.name));
             requestRender();
@@ -1086,7 +1114,6 @@ export function createStage(canvas: HTMLCanvasElement, opts: StageOptions): Stag
     if (moved > 6 && Math.abs(dx) >= Math.abs(dy) * 0.6) {
       targetRotY += dx * 0.012;
       targetRotX = Math.max(-0.35, Math.min(0.45, targetRotX + dy * 0.004));
-      lastInteract = clock.elapsedTime;
       requestRender();
     }
   }

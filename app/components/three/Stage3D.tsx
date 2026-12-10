@@ -20,6 +20,9 @@ export type Stage3DProps = {
   testId?: string;
   /** Called when three.js or the WebGL context cannot start, so the caller can show its fallback. */
   onFail?: () => void;
+  /** Hero: names on the plate. Read when the scene is (re)built, so placement survives rebuilds. */
+  placed?: string[];
+  onPlacedChange?: (names: string[]) => void;
 };
 
 /**
@@ -48,6 +51,8 @@ export default function Stage3D({
   loadingText,
   testId,
   onFail,
+  placed,
+  onPlacedChange,
 }: Stage3DProps) {
   const { theme } = useUi();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -56,6 +61,10 @@ export default function Stage3D({
   pickRef.current = onPick;
   const failRef = useRef(onFail);
   failRef.current = onFail;
+  const placedRef = useRef(placed);
+  placedRef.current = placed;
+  const placedCbRef = useRef(onPlacedChange);
+  placedCbRef.current = onPlacedChange;
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   // Rebuild only when the recipe itself changes, not on every render.
   const key = `${mode}|${motion}|${labels}|${steps ? steps.map((s) => s.action).join(",") : ""}|${
@@ -84,6 +93,8 @@ export default function Stage3D({
           motion,
           labels,
           onPick: (i) => pickRef.current?.(i),
+          placed: placedRef.current,
+          onPlacedChange: (names) => placedCbRef.current?.(names),
         });
         if (l.highlight !== null) ctrl.current.highlight(l.highlight);
         setStatus("ready");
