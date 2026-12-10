@@ -13,6 +13,7 @@ import { listExpiringNames, PANTRY_EVENT, syncPantry } from "@/lib/pantry";
 import { splitIngredients } from "@/lib/shopping";
 import DailyNutrition from "@/components/DailyNutrition";
 import DiningCodeCard from "@/components/DiningCodeCard";
+import Hero3D from "@/components/three/Hero3D";
 import IngredientAdder from "@/components/IngredientAdder";
 import GenerationSteps from "@/components/GenerationSteps";
 import OnboardingGuide from "@/components/OnboardingGuide";
@@ -231,6 +232,8 @@ export default function HomePage() {
           </p>
         )}
       </section>
+
+      {mounted && <Hero3D names={ingredientNames} />}
 
       <form
         onSubmit={handleSubmit}

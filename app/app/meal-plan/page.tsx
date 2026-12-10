@@ -339,9 +339,13 @@ export default function MealPlanPage() {
             )}
           </div>
 
-          <div className="nv-stagger grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {plan.days.map((day) => (
-              <section key={day.date} className="nv-card nv-card-hover p-4">
+          <div className="nv-plan3d grid grid-cols-1 gap-3 sm:grid-cols-2" data-testid="plan-3d">
+            {plan.days.map((day, dayIndex) => (
+              <section
+                key={day.date}
+                className="nv-card nv-card-hover nv-plan3d__day p-4"
+                style={{ "--i": dayIndex } as React.CSSProperties}
+              >
                 <h2 className="text-sm font-bold text-gray-900">
                   {day.date.slice(5)} ({weekdayLabel(t, weekdayIndex(day.date))})
                   {day.date === todayKey() ? <span className="ml-2 text-xs text-brand-600">{t.mealPlan.today}</span> : null}
@@ -350,7 +354,7 @@ export default function MealPlanPage() {
                   {day.meals.map((meal) => {
                     const key = `${day.date}:${meal.slot}`;
                     return (
-                      <li key={meal.slot} className="nv-inset p-2.5">
+                      <li key={`${meal.slot}:${meal.recipe?.id ?? "none"}`} className="nv-inset nv-plan3d__meal p-2.5">
                         <div className="flex items-start gap-2.5">
                           {meal.recipe && <DishVisual recipe={meal.recipe} variant="compact" />}
                           <div className="min-w-0 flex-1">
