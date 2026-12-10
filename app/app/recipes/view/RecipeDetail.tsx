@@ -32,7 +32,9 @@ export default function RecipeDetailPage() {
 
   useEffect(() => {
     const result = storage.getLastResult();
-    const found = result?.recipes.find((r) => r.id === id) ?? null;
+    // Latest results first, then saved favorites, so a favorite from an older result still opens.
+    const found =
+      result?.recipes.find((r) => r.id === id) ?? storage.getFavorites().find((r) => r.id === id) ?? null;
     setRecipe(found);
     setOwnedRaw(result?.conditions.ingredients ?? "");
     setIsFav(found ? storage.isFavorite(found.id) : false);

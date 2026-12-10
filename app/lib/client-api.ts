@@ -2,6 +2,7 @@ import { readStoredLocale } from "@/i18n/locale";
 import { parseConditions } from "./conditions";
 import { isIsoDate } from "./dates";
 import { finalizeRecipes, recipesFromLibrary } from "./gemini";
+import { ensurePlanRecipeIds, ensureRecipeIds } from "./recipe-ids";
 import { HAS_RELAY, RELAY_URL, STATIC_HOST } from "./host";
 import { createWeeklyPlan, swapWeeklyMeal, type PinnedMeal } from "./mealplan";
 import { orderIngredientsForGeneration } from "./pantry";
@@ -150,7 +151,7 @@ export async function requestRecipes(
     if (incoming.length === 0) {
       // fall through to library
     } else {
-      const finalized = finalizeRecipes(incoming, generation);
+      const finalized = finalizeRecipes(ensureRecipeIds(incoming), generation);
       return {
         ok: true,
         result: {
@@ -203,7 +204,7 @@ export async function requestWeeklyPlan(input: {
         pinned: input.pinned,
       };
   const remote = await postJson<{ plan?: WeeklyPlan; text?: string; provider?: string }>(mealPlanUrl(), payload);
-  if (remote.ok && remote.data.plan) return { ok: true, plan: remote.data.plan };
+  if (remote.ok && remote.data.plan) return { ok: true, plan: ensurePlanRecipeIds(remote.data.plan) };
   if (remote.ok && typeof remote.data.text === "string" && remote.data.text.trim()) {
     const check = parseConditions(conditions);
     if (!check.ok) return { ok: false, error: check.error };
@@ -277,7 +278,7 @@ export async function requestMealSwap(input: {
       aiRecipe: remote.data.recipe,
       aiProvider: "zhipu",
     });
-    if (swapped.recipe) return { ok: true, recipe: swapped.recipe };
+    if (swapped.recipe) return { ok: true, recipe: ensureRecipeIds([swapped.recipe])[0] };
   }
   if (remote.ok && !remote.data.recipe) return { ok: false, error: "다른 레시피를 찾지 못했습니다." };
   if (!remote.ok) {
