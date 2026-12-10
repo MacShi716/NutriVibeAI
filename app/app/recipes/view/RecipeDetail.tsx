@@ -120,7 +120,7 @@ export default function RecipeDetailPage() {
       <div className="nv-card p-6">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">{recipe.title}</h1>
+            <h1 className="nv-dyn-title text-2xl font-bold text-gray-900">{recipe.title}</h1>
             <p className="mt-1 text-sm text-gray-600">{recipe.description}</p>
           </div>
           <div className="flex shrink-0 flex-col gap-2">

@@ -7,6 +7,7 @@ import { parseLocale } from "@/i18n/locale";
 import CalorieFormula from "@/components/CalorieFormula";
 import NutritionRings from "@/components/three/NutritionRings";
 import TiltCard from "@/components/three/TiltCard";
+import MatchPlate from "@/components/three/MatchPlate";
 import DishVisual from "@/components/DishVisual";
 import PortionPrompt from "@/components/PortionPrompt";
 import { caloriePartsOf } from "@/lib/calories";
@@ -15,7 +16,7 @@ import { displayRestrictions, format, localizeMessage } from "@/i18n/text";
 import { ko } from "@/i18n/messages/ko";
 import { requestRecipes } from "@/lib/client-api";
 import { isLoggedToday, logRecipeToday, notifyDaily, removeDailyLog } from "@/lib/daily";
-import { calcOwnedUsage } from "@/lib/shopping";
+import { calcOwnedUsage, splitIngredients } from "@/lib/shopping";
 import { storage } from "@/lib/storage";
 import type { GenerateResult, Recipe } from "@/lib/types";
 
@@ -148,6 +149,10 @@ export default function RecipesPage() {
 
   const owned = result.conditions.ingredients || t.common.none;
   const searchList = result.conditions.ingredients || t.recipes.searchIngredient;
+  const allIngredients = result.recipes.flatMap((r) => r.ingredients);
+  const matchedOwned = splitIngredients(result.conditions.ingredients).filter(
+    (name, i, list) => list.indexOf(name) === i && calcOwnedUsage(allIngredients, name).used > 0
+  );
 
   return (
     <div className="anim-fade-up mx-auto max-w-3xl">
@@ -188,6 +193,8 @@ export default function RecipesPage() {
           </span>
         )}
       </div>
+
+      {result.recipes.length > 0 && <MatchPlate names={matchedOwned} />}
 
       {summary && (
         <div className="nv-card mb-5 p-5">
@@ -240,14 +247,14 @@ export default function RecipesPage() {
         </div>
       )}
 
-      <div className="nv-stagger grid gap-4 sm:grid-cols-2">
+      <div className="nv-stagger nv-swipe grid gap-4 sm:grid-cols-2" data-testid="recipe-cards">
         {result.recipes.map((r, idx) => {
           const usage = calcOwnedUsage(r.ingredients, result.conditions.ingredients);
           return (
             <TiltCard key={r.id} className="nv-card nv-card-hover overflow-hidden">
               <Link href={`/recipes/view?id=${encodeURIComponent(r.id)}`} className="group block p-5">
                 <DishVisual recipe={r} variant="card" className="mb-3" />
-                <h2 className="text-lg font-bold text-gray-900 group-hover:text-brand-700">{r.title}</h2>
+                <h2 className="nv-dyn-title text-lg font-bold text-gray-900 group-hover:text-brand-700">{r.title}</h2>
                 <p className="mt-1 line-clamp-2 text-sm text-gray-600">{r.description}</p>
                 <NutritionRings
                   calories={r.nutrition.calories}
@@ -289,7 +296,7 @@ export default function RecipesPage() {
       {error && <p className="nv-error mt-4">{localizeMessage(error, t)}</p>}
 
       {result.recipes.length > 0 && (
-        <div className="mt-6 flex gap-3">
+        <div className="nv-bottom-actions mt-6 flex gap-3">
           <Link
             href="/shopping-list"
             className="nv-btn flex-1 rounded-lg bg-brand-600 px-4 py-3 text-center text-sm font-bold text-white hover:bg-brand-700"
