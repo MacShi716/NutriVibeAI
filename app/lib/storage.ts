@@ -1,4 +1,5 @@
 import { todayKey } from "./dates";
+import { ensureRecipeIds } from "./recipe-ids";
 import type {
   UserConditions,
   GenerateResult,
@@ -74,7 +75,15 @@ export const storage = {
     notify(CONDITIONS_EVENT);
   },
   getLastResult(): GenerateResult | null {
-    return read<GenerateResult>(KEY_LAST_RESULT);
+    const saved = read<GenerateResult>(KEY_LAST_RESULT);
+    if (!saved || !Array.isArray(saved.recipes)) return saved;
+    // Older AI results were saved without ids. Repair them once, in place, so links and favorites work.
+    if (saved.recipes.some((r) => typeof r.id !== "string" || !r.id || r.id === "undefined")) {
+      const repaired = { ...saved, recipes: ensureRecipeIds(saved.recipes, Date.parse(saved.generatedAt) || Date.now()) };
+      write(KEY_LAST_RESULT, repaired);
+      return repaired;
+    }
+    return saved;
   },
   saveLastResult(r: GenerateResult): void {
     write(KEY_LAST_RESULT, r);
