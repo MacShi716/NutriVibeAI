@@ -3223,16 +3223,16 @@ html[data-theme="dark"] .nv-tilt__glare {
 }
 .nv-ring__value-text {
   position: absolute;
-  top: 13px;
+  top: 12.5px;
   width: 44px;
   text-align: center;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   color: var(--nv-ink-2);
 }
 .nv-ring__label {
   margin-top: 2px;
-  font-size: 10px;
+  font-size: 11px;
   color: var(--nv-muted);
   white-space: nowrap;
 }
@@ -3424,4 +3424,254 @@ html[data-theme="dark"] .nv-tilt__glare {
   .nv-r3d__picked {
     animation: none !important;
   }
+}
+
+/* =====================================================================
+   Kitchen phase 2 (docs/design/kitchen-motion-plan.md)
+   Clay/table/lamp tokens on the 3D stages, result motion, mobile-first
+   actions, time-based home card. Spacing uses the --gr-* phi steps.
+   ===================================================================== */
+
+/* 1. Texture: 3D stages sit on the breakfast table by day, under a warm lamp by night. */
+.nv-r3d__viewport,
+.nv-hero3d {
+  background:
+    radial-gradient(120% 90% at 50% 0%, var(--nv-lamp-glow), transparent 62%),
+    linear-gradient(180deg, var(--nv-surface-2) 0%, color-mix(in srgb, var(--nv-table) 55%, var(--nv-surface-2)) 100%);
+}
+html[data-theme="dark"] .nv-r3d__viewport,
+html[data-theme="dark"] .nv-hero3d {
+  background:
+    radial-gradient(110% 85% at 35% 0%, var(--nv-lamp-glow), transparent 60%),
+    linear-gradient(180deg, var(--nv-surface) 0%, var(--nv-table) 100%);
+}
+
+/* Fix: touch press tilt (TiltCard) shows the same glare as mouse hover. */
+.nv-tilt.is-pressed .nv-tilt__glare {
+  opacity: 0.7;
+}
+.nv-tilt.is-pressed .nv-dish {
+  transform: translateZ(14px);
+}
+
+/* 2. Motion that reports a result. */
+/* Calories computed: each ring turns once, then the arc settles on the value. */
+.nv-ring__svg {
+  animation: nv-ring-turn 1s cubic-bezier(0.3, 0.7, 0.3, 1) both;
+}
+@keyframes nv-ring-turn {
+  from {
+    transform: rotate(-450deg);
+  }
+  to {
+    transform: rotate(-90deg);
+  }
+}
+
+/* Match success: owned ingredients fly onto a clay plate. */
+.nv-match {
+  display: flex;
+  align-items: center;
+  gap: var(--gr-space-md);
+  margin-bottom: var(--gr-space-lg);
+}
+.nv-match__plate {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  justify-content: center;
+  gap: var(--gr-space-2xs);
+  flex: 0 0 auto;
+  width: 9.708rem; /* 6rem x phi */
+  aspect-ratio: var(--gr-ratio);
+  padding: var(--gr-space-sm);
+  border-radius: 50%;
+  background:
+    radial-gradient(closest-side, var(--nv-paper) 62%, var(--nv-clay-soft) 64%, var(--nv-paper) 80%, var(--nv-line-strong) 100%);
+  box-shadow: var(--nv-shadow-lift);
+  animation: nv-plate-settle 0.42s ease-out both;
+  animation-delay: calc(var(--n, 1) * 90ms + 520ms);
+}
+.nv-match__chip {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0.1rem var(--gr-space-xs);
+  border-radius: 999px;
+  background: var(--nv-clay-soft);
+  color: var(--nv-clay-ink);
+  font-size: var(--gr-fs-xs);
+  font-weight: 700;
+  animation: nv-chip-fly 0.62s cubic-bezier(0.2, 0.8, 0.3, 1.15) both;
+  animation-delay: calc(var(--i, 0) * 90ms);
+}
+.nv-match__text {
+  font-size: var(--gr-fs-sm);
+  line-height: var(--gr-lh-body);
+  color: var(--nv-ink-2);
+}
+@keyframes nv-chip-fly {
+  from {
+    opacity: 0;
+    transform: translate(calc(4rem + var(--i, 0) * 0.6rem), -2.6rem) rotate(-24deg) scale(1.2);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes nv-plate-settle {
+  0%,
+  100% {
+    transform: none;
+  }
+  45% {
+    transform: translateY(3px) scale(1.02, 0.97);
+  }
+}
+
+/* Shopping basket follows the clay palette. */
+.nv-basket__back {
+  background: color-mix(in srgb, var(--nv-clay) 70%, #6b4a2a);
+}
+.nv-basket__front {
+  background: repeating-linear-gradient(90deg, var(--nv-clay) 0 6px, color-mix(in srgb, var(--nv-clay) 78%, #000) 6px 8px);
+}
+.nv-basket__handle {
+  border-color: color-mix(in srgb, var(--nv-clay) 72%, #000);
+}
+
+/* 3. Mobile first: big thumb-zone actions and swipeable recommendation cards. */
+@media (max-width: 639px) {
+  .nv-form__actions,
+  .nv-bottom-actions {
+    position: sticky;
+    bottom: calc(var(--gr-space-sm) + env(safe-area-inset-bottom, 0px));
+    z-index: 20;
+    margin-left: calc(var(--gr-space-sm) * -1);
+    margin-right: calc(var(--gr-space-sm) * -1);
+    padding: var(--gr-space-sm);
+    border: 1px solid var(--nv-line);
+    border-radius: var(--nv-r-card);
+    background: var(--nv-chrome-strong);
+    box-shadow: var(--nv-shadow-lift);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+  }
+  .nv-form__actions .nv-btn,
+  .nv-bottom-actions .nv-btn,
+  .nv-bottom-actions .nv-btn-secondary {
+    min-height: 48px;
+  }
+  .nv-bottom-actions .nv-btn-secondary {
+    background: var(--nv-surface);
+  }
+
+  .nv-swipe {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 86%;
+    grid-template-columns: none;
+    gap: var(--gr-space-md);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: var(--gr-space-md);
+    margin-inline: calc(var(--gr-space-md) * -1);
+    padding: var(--gr-space-xs) var(--gr-space-md) var(--gr-space-md);
+    scrollbar-width: none;
+  }
+  .nv-swipe::-webkit-scrollbar {
+    display: none;
+  }
+  .nv-swipe > * {
+    scroll-snap-align: start;
+  }
+}
+
+/* 4. Time-based home card. */
+.nv-moment {
+  display: flex;
+  gap: var(--gr-space-md);
+  align-items: flex-start;
+  margin-bottom: var(--gr-space-lg);
+  padding: var(--gr-space-md) var(--gr-space-lg) var(--gr-space-md) var(--gr-space-md);
+  border: 1px solid var(--nv-line);
+  border-radius: var(--nv-r-card);
+  background:
+    radial-gradient(90% 120% at 0% 0%, var(--nv-lamp-glow), transparent 60%),
+    var(--nv-surface);
+  box-shadow: var(--nv-shadow-card);
+}
+.nv-moment__icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 2.618rem;
+  height: 2.618rem;
+  border-radius: 50%;
+  background: var(--nv-clay-soft);
+  font-size: var(--gr-fs-md);
+}
+.nv-moment__copy {
+  min-width: 0;
+}
+.nv-moment__title {
+  font-size: var(--gr-fs-md);
+  line-height: var(--gr-lh-tight);
+  color: var(--nv-ink);
+}
+.nv-moment__body {
+  margin-top: var(--gr-space-xs);
+  font-size: var(--gr-fs-sm);
+  line-height: var(--gr-lh-body);
+  color: var(--nv-muted);
+}
+.nv-moment__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gr-space-xs) var(--gr-space-md);
+  margin-top: var(--gr-space-sm);
+}
+.nv-moment__cta {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--gr-space-md);
+  border-radius: 999px;
+  background: var(--nv-accent);
+  color: #ffffff;
+  font-size: var(--gr-fs-sm);
+  font-weight: 700;
+  text-decoration: none;
+}
+html[data-theme="dark"] .nv-moment__cta {
+  color: #06130d;
+}
+.nv-moment__link {
+  min-height: 44px;
+  color: var(--nv-muted);
+  font-size: var(--gr-fs-xs);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nv-ring__svg,
+  .nv-match__plate,
+  .nv-match__chip {
+    animation: none !important;
+  }
+  .nv-tilt.is-pressed .nv-dish {
+    transform: none;
+  }
+}
+
+/* 5. Recipe names can be any Hangul (AI or library), outside the Jua subset.
+   Keep them in the system stack so a title never mixes two Korean faces. */
+.nv-page .nv-dyn-title {
+  font-family: var(--font-nv-latin), var(--nv-font);
 }

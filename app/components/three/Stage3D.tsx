@@ -27,6 +27,13 @@ export type Stage3DProps = {
  * dynamic import only after mount, so it is a separate chunk that pages
  * without 3D never download, and the static export never evaluates it.
  */
+/** Reads the warm scene-light token so the 3D lamp follows the day/night palette. */
+function readSceneLight(): string | undefined {
+  if (typeof window === "undefined") return undefined;
+  const v = getComputedStyle(document.documentElement).getPropertyValue("--nv-scene-light").trim();
+  return /^#[0-9a-f]{3,8}$/i.test(v) ? v : undefined;
+}
+
 export default function Stage3D({
   mode,
   pieces,
@@ -73,6 +80,7 @@ export default function Stage3D({
           steps: l.steps,
           step: l.step,
           dark: l.theme === "dark",
+          sceneLight: readSceneLight(),
           motion,
           labels,
           onPick: (i) => pickRef.current?.(i),
@@ -103,6 +111,9 @@ export default function Stage3D({
 
   useEffect(() => {
     ctrl.current?.setDark(theme === "dark");
+    // Read the token a frame later, after UiProvider has flipped data-theme.
+    const id = requestAnimationFrame(() => ctrl.current?.setDark(theme === "dark", readSceneLight()));
+    return () => cancelAnimationFrame(id);
   }, [theme]);
 
   useEffect(() => {

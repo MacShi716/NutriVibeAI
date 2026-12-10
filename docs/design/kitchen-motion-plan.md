@@ -1,6 +1,6 @@
 # 「会动的厨房」美化方案（阶段 1 文档）
 
-状态：阶段 1 只做全局色彩 token 和标题字体。首页、食材选择、推荐卡、菜谱详情、周计划、购物清单的页面改动，等 3D 整站版合进 main 后，基于新 main 做（阶段 2）。
+状态：阶段 1（全局 token 与标题字体）和阶段 2（页面落地，基于 3D 整站版 #35 之后的 main）都已完成，见文末「阶段 2 落地记录」。
 
 主线：让 3D 厨房做主角，美化围着它转，不在卡片上堆装饰。
 
@@ -54,7 +54,7 @@
 | 用途 | 字体 | 许可 | 文件 | 大小 |
 |---|---|---|---|---|
 | 英文 / 拉丁标题 | Nunito（ExtraBold 实例，拉丁子集） | SIL OFL 1.1 | `app/app/fonts/nv-title-latin.woff2` | 12,432 B |
-| 韩文标题 | Jua（Hangul 子集，覆盖韩语界面字符 409 字加 ASCII） | SIL OFL 1.1 | `app/app/fonts/nv-title-ko.woff2` | 65,016 B |
+| 韩文标题 | Jua（Hangul 子集，覆盖 `ko.ts` 全部 430 个韩文字加 ASCII） | SIL OFL 1.1 | `app/app/fonts/nv-title-ko.woff2` | 66,720 B |
 | 中文标题 | 系统字体（PingFang SC / Microsoft YaHei / Noto Sans SC） | 系统自带 | 无 | 0 |
 
 - 许可全文：`app/app/fonts/OFL-Nunito.txt`、`OFL-Jua.txt`（来自 google/fonts 仓库）。
@@ -85,3 +85,16 @@ Tailwind `brand-600` 从 `#23825A` 改为 `#1E7650`（原值在暖色底上只�
 4. 首页时间判断纯函数加单测（第 4 节）。
 5. 检查韩语标题是否都在字体子集内，缺字则重生成子集。
 6. 每步：tsc、lint、npm test、静态导出、390 / 1280 日夜截图。
+
+## 阶段 2 落地记录
+
+1. 质感：`Stage3D` 读取 `--nv-scene-light`，传给 3D 引擎作暖灯颜色；首页 3D 和菜谱 3D 的背景改用 `--nv-lamp-glow` 与 `--nv-table`（白天是早餐桌，夜里是暖灯）；购物篮改用 `--nv-clay`。
+2. 动效：推荐页新增 `MatchPlate`，匹配上的保有食材按弧线飞进黏土盘子，盘子轻轻下沉一下；营养环先转一圈，再停在数值上（`nv-ring-turn`）；购物篮掉落沿用 #35 的效果，颜色改成 token。开启「减少动态」时都不播放。
+3. 手机：390px 以下，首页「生成」按钮和推荐页底部两个按钮固定在拇指区，最小高 48px，并预留安全区；推荐卡改为横向滑动，用 scroll-snap 吸附，竖向滚动不受影响。3D 拖动沿用 #35 的 `touch-action: pan-y`。
+4. 个性化：新增 `lib/home-moment.ts`（纯函数，配单测）和 `HomeMoment` 卡片，只读本地时间和 `nv-home-moment` 这个 localStorage 键，可以「今天先隐藏」或关闭。
+5. 字体：重新生成了 Jua 子集（430 字）。菜谱名可能是任意韩文，所以加了 `.nv-dyn-title`，让它走系统字体，避免一个标题里混用两种韩文字体。营养环文字从 10px 提到 11px。
+6. 性能：`useThreeSupport` 把低端机（deviceMemory ≤ 2 或核心数 ≤ 2）判为用 2D，`?3d=1` 可强制开启 3D；首页 3D 等浏览器空闲后再加载 three.js。共享首屏 JS 为 87.5 kB。
+
+修复：
+- 夜间刀和平底锅太暗：给 3D 加了 RoomEnvironment 反射、按 `--nv-scene-light` 着色的暖灯点光源，以及镜头方向的补光；夜间半球光改成暖色。
+- 推荐卡倾斜只支持鼠标：触摸或触控笔按下时，卡片朝手指方向轻微倾斜，并带高光；手指一移动（也就是在滚动）就复位。监听不调用 preventDefault，开启「减少动态」时不倾斜。

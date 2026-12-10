@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ingredientPieces } from "@/lib/recipe-3d";
 import { useUi } from "../UiProvider";
 import { useThreeSupport } from "./useThreeSupport";
@@ -18,6 +18,20 @@ export default function Hero3D({ names }: { names: string[] }) {
   const { t } = useUi();
   const support = useThreeSupport();
   const [failed, setFailed] = useState(false);
+  // Fetch three.js only after the page is idle, so it never competes with first paint.
+  const [idle, setIdle] = useState(false);
+  useEffect(() => {
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (w.requestIdleCallback) {
+      const id = w.requestIdleCallback(() => setIdle(true), { timeout: 1500 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const id = window.setTimeout(() => setIdle(true), 600);
+    return () => window.clearTimeout(id);
+  }, []);
   const sample = names.length === 0;
   const list = useMemo(() => {
     const source = sample ? t.three.heroSampleItems.split(",") : names;
@@ -30,6 +44,7 @@ export default function Hero3D({ names }: { names: string[] }) {
   return (
     <section className="nv-hero3d anim-fade-up" data-testid="hero-3d">
       <div className="nv-hero3d__viewport">
+        {idle ? (
         <Stage3D
           mode="hero"
           pieces={pieces}
@@ -39,6 +54,7 @@ export default function Hero3D({ names }: { names: string[] }) {
           testId="hero-stage"
           onFail={() => setFailed(true)}
         />
+        ) : null}
       </div>
       <div className="nv-hero3d__copy">
         <p className="nv-hero3d__title">{t.three.heroTitle}</p>

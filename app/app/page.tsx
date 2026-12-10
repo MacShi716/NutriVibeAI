@@ -14,6 +14,7 @@ import { splitIngredients } from "@/lib/shopping";
 import DailyNutrition from "@/components/DailyNutrition";
 import DiningCodeCard from "@/components/DiningCodeCard";
 import Hero3D from "@/components/three/Hero3D";
+import HomeMoment from "@/components/HomeMoment";
 import IngredientAdder from "@/components/IngredientAdder";
 import GenerationSteps from "@/components/GenerationSteps";
 import OnboardingGuide from "@/components/OnboardingGuide";
@@ -203,6 +204,8 @@ export default function HomePage() {
       <div className="nv-hero-atmos" aria-hidden="true">
         <div className="nv-aurora" />
       </div>
+
+      <HomeMoment />
 
       <div className="mb-6">
         <DailyNutrition />

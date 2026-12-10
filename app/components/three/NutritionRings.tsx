@@ -20,7 +20,7 @@ function Ring({ pct, color, label, value, delay }: { pct: number; color: string;
   const p = Math.max(0.04, Math.min(1, pct));
   return (
     <span className="nv-ring" title={`${label} ${value}`}>
-      <svg viewBox="0 0 40 40" className="nv-ring__svg" aria-hidden="true">
+      <svg viewBox="0 0 40 40" className="nv-ring__svg" aria-hidden="true" style={{ animationDelay: `${delay}ms` }}>
         <circle cx="20" cy="20" r={R} className="nv-ring__track" />
         <circle
           cx="20"

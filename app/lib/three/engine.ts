@@ -7,6 +7,7 @@
  * import() from a client component, so it never runs during the static export.
  */
 import * as THREE from "three";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { CookAction, IngredientPiece, StepPlan } from "../recipe-3d";
 
 export type StageMode = "ingredients" | "steps" | "hero";
@@ -17,6 +18,8 @@ export type StageOptions = {
   steps?: StepPlan[];
   step?: number;
   dark: boolean;
+  /** Warm key/lamp color from the --nv-scene-light token. */
+  sceneLight?: string;
   /** false = reduced motion: render still frames on demand, no loop. */
   motion: boolean;
   labels?: boolean;
@@ -26,7 +29,7 @@ export type StageOptions = {
 export type StageController = {
   setStep(index: number): void;
   setPieces(pieces: IngredientPiece[]): void;
-  setDark(dark: boolean): void;
+  setDark(dark: boolean, sceneLight?: string): void;
   highlight(index: number | null): void;
   dispose(): void;
 };
@@ -401,7 +404,18 @@ export function createStage(canvas: HTMLCanvasElement, opts: StageOptions): Stag
   key.position.set(3, 6, 4);
   const rim = new THREE.DirectionalLight("#9ec5ff", 0.5);
   rim.position.set(-4, 3, -3);
-  scene.add(ambient, key, rim);
+  // Warm lamp over the counter. Strong at night (warm-lamp kitchen), faint by day.
+  const lamp = new THREE.PointLight("#ffb45c", 0, 0, 1.6);
+  lamp.position.set(-0.6, 3.4, 2.6);
+  // Soft camera-side fill so dark metal (pan, knife) keeps readable edges.
+  const fill = new THREE.DirectionalLight("#ffe2bf", 0);
+  fill.position.set(0, 2.5, 6);
+  scene.add(ambient, key, rim, lamp, fill);
+  // Neutral room reflections: metals reflect something instead of black.
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  pmrem.dispose();
+  scene.environment = envTex;
 
   const root = new THREE.Group(); // rotated by dragging
   scene.add(root);
@@ -421,6 +435,7 @@ export function createStage(canvas: HTMLCanvasElement, opts: StageOptions): Stag
   const steps = opts.steps ?? [];
   let stepIndex = opts.step ?? 0;
   let dark = opts.dark;
+  let sceneLight = opts.sceneLight || (opts.dark ? "#ffb45c" : "#fff1d6");
   const motion = opts.motion;
   const showLabels = opts.labels ?? mode === "ingredients";
   let updater: Updater = () => undefined;
@@ -429,10 +444,19 @@ export function createStage(canvas: HTMLCanvasElement, opts: StageOptions): Stag
   const pieceNodes: THREE.Group[] = [];
 
   function applyTheme() {
-    ambient.intensity = dark ? 0.75 : 1.1;
-    ambient.groundColor.set(dark ? "#2a2f3a" : "#b9a58c");
-    key.intensity = dark ? 1.3 : 1.6;
-    rim.intensity = dark ? 0.9 : 0.5;
+    const warm = new THREE.Color(sceneLight);
+    ambient.intensity = dark ? 0.9 : 1.1;
+    ambient.color.set(dark ? "#ffe6c7" : "#ffffff");
+    ambient.groundColor.set(dark ? "#4a3523" : "#b9a58c");
+    key.color.set(dark ? "#ffd8a8" : "#fff4e0");
+    key.intensity = dark ? 1.5 : 1.6;
+    rim.color.set(dark ? "#ffc58a" : "#9ec5ff");
+    rim.intensity = dark ? 0.7 : 0.5;
+    lamp.color.copy(warm);
+    lamp.intensity = dark ? 9 : 0;
+    fill.color.copy(warm).lerp(new THREE.Color("#ffffff"), 0.5);
+    fill.intensity = dark ? 0.9 : 0.25;
+    scene.environmentIntensity = dark ? 0.55 : 0.2;
     (contact.material as THREE.MeshBasicMaterial).opacity = dark ? 0.22 : 0.05;
   }
 
@@ -990,9 +1014,10 @@ export function createStage(canvas: HTMLCanvasElement, opts: StageOptions): Stag
       else build();
       requestRender();
     },
-    setDark(next) {
-      if (dark === next) return;
+    setDark(next, light) {
+      if (dark === next && (!light || light === sceneLight)) return;
       dark = next;
+      if (light) sceneLight = light;
       applyTheme();
       if (mode === "ingredients") buildIngredients();
       requestRender();
@@ -1011,6 +1036,7 @@ export function createStage(canvas: HTMLCanvasElement, opts: StageOptions): Stag
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
       disposeTree(scene);
+      envTex.dispose();
       renderer.dispose();
     },
   };
