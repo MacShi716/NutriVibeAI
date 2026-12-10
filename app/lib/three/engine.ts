@@ -38,6 +38,14 @@ type Updater = (t: number, dt: number) => void;
 
 const TAU = Math.PI * 2;
 
+/** Pale pieces wash out on the cream day table, so deepen them a little by day. */
+function dayTone(color: string): string {
+  const c = new THREE.Color(color);
+  const l = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+  if (l <= 0.45) return color;
+  return `#${c.lerp(new THREE.Color("#a97b3f"), Math.min(0.42, (l - 0.45) * 0.9)).getHexString()}`;
+}
+
 function mat(color: string, opts: Partial<THREE.MeshStandardMaterialParameters> = {}) {
   return new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.05, ...opts });
 }
@@ -568,7 +576,8 @@ export function createStage(canvas: HTMLCanvasElement, opts: StageOptions): Stag
 
   function applyTheme() {
     const warm = new THREE.Color(sceneLight);
-    ambient.intensity = dark ? 0.9 : 1.1;
+    renderer.toneMappingExposure = dark ? 1 : 0.92;
+    ambient.intensity = dark ? 0.9 : 0.95;
     ambient.color.set(dark ? "#ffe6c7" : "#ffffff");
     ambient.groundColor.set(dark ? "#4a3523" : "#b9a58c");
     key.color.set(dark ? "#ffd8a8" : "#fff4e0");
@@ -579,8 +588,8 @@ export function createStage(canvas: HTMLCanvasElement, opts: StageOptions): Stag
     lamp.intensity = dark ? 9 : 0;
     fill.color.copy(warm).lerp(new THREE.Color("#ffffff"), 0.5);
     fill.intensity = dark ? 0.9 : 0.45;
-    scene.environmentIntensity = dark ? 0.55 : 0.2;
-    (contact.material as THREE.MeshBasicMaterial).opacity = dark ? 0.22 : 0.05;
+    scene.environmentIntensity = dark ? 0.55 : 0.12;
+    (contact.material as THREE.MeshBasicMaterial).opacity = dark ? 0.22 : 0.13;
   }
 
   function frameCamera() {
@@ -606,7 +615,7 @@ export function createStage(canvas: HTMLCanvasElement, opts: StageOptions): Stag
     const n = pieces.length;
     const cols = n <= 4 ? n : Math.ceil(n / 2);
     pieces.forEach((p, i) => {
-      const g = pieceGroup(p);
+      const g = pieceGroup(dark ? p : { ...p, color: dayTone(p.color) });
       const row = n <= 4 ? 0 : Math.floor(i / cols);
       const col = n <= 4 ? i : i % cols;
       const rowCount = n <= 4 ? n : row === 0 ? cols : n - cols;
