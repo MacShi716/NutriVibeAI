@@ -3504,7 +3504,7 @@ html[data-theme="dark"] .nv-hero3d {
   color: var(--nv-clay-ink);
   font-size: var(--gr-fs-xs);
   font-weight: 700;
-  animation: nv-chip-fly 0.62s cubic-bezier(0.2, 0.8, 0.3, 1.15) both;
+  animation: nv-chip-fly 0.62s cubic-bezier(0.25, 1, 0.5, 1) both;
   animation-delay: calc(var(--i, 0) * 90ms);
 }
 .nv-match__text {
@@ -3674,4 +3674,186 @@ html[data-theme="dark"] .nv-moment__cta {
    Keep them in the system stack so a title never mixes two Korean faces. */
 .nv-page .nv-dyn-title {
   font-family: var(--font-nv-latin), var(--nv-font);
+}
+
+/* =====================================================================
+   Round 3 polish (docs/design/kitchen-motion-plan.md, "第 3 轮")
+   ===================================================================== */
+
+/* R1. Radius scale on a phi step: control 12 -> card 18 -> hero 29.
+   (Fallback values keep the older circular look where squircle is missing.) */
+:root {
+  --nv-r-hero: 22px;
+}
+@supports (corner-shape: squircle) {
+  :root {
+    --nv-r-field: 12px;
+    --nv-r-well: 12px;
+    --nv-r-squircle-lg: 12px;
+    --nv-r-compact: 18px;
+    --nv-r-squircle-xl: 18px;
+    --nv-r-squircle-tile: 12px;
+    --nv-r-hero: 29px;
+  }
+  .nv-hero3d,
+  .nv-r3d,
+  .nv-r3d__viewport,
+  .nv-moment,
+  .nv-match__plate,
+  .nv-swipe > .nv-card {
+    corner-shape: squircle;
+  }
+}
+.nv-hero3d {
+  border-radius: var(--nv-r-hero);
+}
+.nv-r3d {
+  border-radius: var(--nv-r-card);
+}
+.nv-r3d__viewport {
+  border-radius: var(--nv-r-compact);
+}
+
+/* R2. Shopping header: the basket never gets squeezed into a vertical word stack. */
+.nv-shop-head {
+  flex-wrap: wrap;
+}
+.nv-shop-head > p {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+.nv-basket {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.nv-basket__title {
+  font-size: var(--gr-fs-xs);
+}
+
+/* R3. Touch targets: stand-alone links and small text buttons get a 44px hit
+   area without changing how they look. */
+.nv-page .nv-press:is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.nv-page a.nv-press.block {
+  display: flex;
+  justify-content: center;
+}
+.nv-header .nv-nav a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+
+/* R4. Form patterns: one control look for select, date and time (same height,
+   radius, focus ring; custom arrow; theme-aware picker icons). */
+.nv-page select.nv-field,
+.nv-page .language-select select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 2.25rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%236a5d4f' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 1.75 6 6.25l4.5-4.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.85rem center;
+  background-size: 0.75rem auto;
+}
+html[data-theme="dark"] .nv-page select.nv-field,
+html[data-theme="dark"] .nv-page .language-select select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%23b3a593' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 1.75 6 6.25l4.5-4.5'/%3E%3C/svg%3E");
+}
+.nv-page input[type="date"].nv-field,
+.nv-page input[type="time"].nv-field {
+  min-height: 44px;
+  font-variant-numeric: tabular-nums;
+}
+html[data-theme="dark"] .nv-page input[type="date"],
+html[data-theme="dark"] .nv-page input[type="time"] {
+  color-scheme: dark;
+}
+.nv-page input[type="checkbox"],
+.nv-page input[type="radio"] {
+  accent-color: var(--nv-accent);
+}
+.nv-field:invalid:not(:placeholder-shown):not(:focus) {
+  border-color: var(--nv-danger-ink);
+}
+
+/* R5. Overlay choice: a short form is a bottom drawer on phones and a centered
+   dialog on desktop. */
+@media (max-width: 639px) {
+  .nv-page [role="dialog"][aria-modal="true"] {
+    padding: 0;
+    background: color-mix(in srgb, var(--nv-canvas) 55%, transparent);
+    -webkit-backdrop-filter: blur(3px);
+    backdrop-filter: blur(3px);
+  }
+  .nv-page [role="dialog"][aria-modal="true"] > .nv-card {
+    max-width: none;
+    max-height: 86vh;
+    overflow-y: auto;
+    border-radius: var(--nv-r-hero) var(--nv-r-hero) 0 0;
+    padding-bottom: calc(var(--gr-space-lg) + env(safe-area-inset-bottom, 0px));
+    animation: nv-sheet-up 0.32s cubic-bezier(0.25, 1, 0.5, 1) both;
+  }
+  .nv-page [role="dialog"][aria-modal="true"] > .nv-card::before {
+    content: "";
+    display: block;
+    width: 2.618rem;
+    height: 4px;
+    margin: 0 auto var(--gr-space-md);
+    border-radius: 999px;
+    background: var(--nv-line-strong);
+  }
+}
+@keyframes nv-sheet-up {
+  from {
+    transform: translateY(2.618rem);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+/* R6. Desktop: golden-ratio split on the home page. Main column 61.8%, helper
+   column 38.2%. Phones keep the single column (wrappers use display: contents). */
+.nv-home__aside,
+.nv-home__main {
+  display: contents;
+}
+@media (min-width: 1100px) {
+  .nv-home {
+    max-width: var(--gr-content-wide);
+    display: grid;
+    grid-template-columns: 1.618fr 1fr;
+    column-gap: var(--gr-space-xl);
+    align-items: start;
+  }
+  .nv-home > .nv-hero-atmos {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  .nv-home__main {
+    display: block;
+    grid-column: 1;
+    grid-row: 2;
+    min-width: 0;
+  }
+  .nv-home__aside {
+    display: block;
+    grid-column: 2;
+    grid-row: 2;
+    min-width: 0;
+    position: sticky;
+    top: var(--gr-space-lg);
+  }
+}
+
+.nv-home__aside > *,
+.nv-home__main > * {
+  position: relative;
+  z-index: 1;
 }

@@ -205,6 +205,7 @@ export default function HomePage() {
         <div className="nv-aurora" />
       </div>
 
+      <div className="nv-home__aside">
       <HomeMoment />
 
       <div className="mb-6">
@@ -212,7 +213,9 @@ export default function HomePage() {
       </div>
 
       <OnboardingGuide />
+      </div>
 
+      <div className="nv-home__main">
       <section className="mb-6">
         <h1 className="text-2xl font-bold text-gray-900">
           {t.home.titleLead} <span className="text-brand-600">NutriVibe AI</span>
@@ -428,6 +431,7 @@ export default function HomePage() {
           </Link>{" "}
           {t.home.supplementsTail}
         </p>
+      </div>
       </div>
     </div>
   );
