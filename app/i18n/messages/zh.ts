@@ -261,6 +261,10 @@ export const zh: Messages = {
     expires: "保质期 · 选填",
     amount: "手头数量 · 选填",
     amountPlaceholder: "例如：200g、2个",
+    detailsTitle: "手头数量 · 购买日 · 保质期",
+    detailsHint: "点一下食材即可填写，不填也能生成菜谱。",
+    expandAll: "展开全部",
+    collapseAll: "收起详情",
   },
   expiryBanner: {
     title: "保质期提示。",

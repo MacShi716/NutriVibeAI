@@ -205,33 +205,24 @@ export default function HomePage() {
         <div className="nv-aurora" />
       </div>
 
-      <div className="nv-home__aside">
-      <HomeMoment />
-
-      <div className="mb-6">
-        <DailyNutrition />
-      </div>
-
-      <OnboardingGuide />
-      </div>
-
-      <div className="nv-home__main">
-      <section className="mb-6">
-        <h1 className="text-2xl font-bold text-gray-900">
+      <section className="nv-home__intro">
+        <h1 className="text-xl font-bold text-gray-900 sm:text-2xl">
           {t.home.titleLead} <span className="text-brand-600">NutriVibe AI</span>
           {t.home.titleTail}
         </h1>
-        <p className="mt-2 text-sm leading-relaxed text-gray-600">{t.home.intro}</p>
-        <p className="mt-2 text-sm leading-relaxed text-gray-600">
-          {t.home.localBefore}{" "}
-          <Link href="/profile#backup" className="font-medium text-brand-700 underline">
-            {t.home.backupLink}
-          </Link>{" "}
-          {t.home.localAfter}
+        <p className="mt-1.5 text-sm leading-relaxed text-gray-600">
+          {t.home.intro}{" "}
+          <span className="text-gray-500">
+            {t.home.localBefore}{" "}
+            <Link href="/profile#backup" className="font-medium text-brand-700 underline">
+              {t.home.backupLink}
+            </Link>{" "}
+            {t.home.localAfter}
+          </span>
         </p>
         {showDemoNote && (
           <p
-            className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-relaxed text-amber-800"
+            className="nv-home__demo mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs leading-relaxed text-amber-800"
             data-testid="demo-notice"
           >
             {USES_REMOTE_AI ? t.home.demoFallback : t.home.demo}
@@ -239,12 +230,13 @@ export default function HomePage() {
         )}
       </section>
 
-      {mounted && <Hero3D names={ingredientNames} />}
+      <div className="nv-home__stage">{mounted && <Hero3D names={ingredientNames} />}</div>
 
+      <div className="nv-home__main">
       <form
         onSubmit={handleSubmit}
         noValidate
-        className="nv-card nv-form p-6"
+        className="nv-card nv-form p-5 sm:p-6"
       >
         {mounted && (goalCal || profileGoals.protein) && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-brand-100 bg-brand-50 px-4 py-3 text-sm">
@@ -298,7 +290,7 @@ export default function HomePage() {
           <textarea
             id="ingredients"
             className={inputCls}
-            rows={3}
+            rows={2}
             placeholder={t.home.ingredientsPlaceholder}
             value={form.ingredients}
             onChange={(e) => update("ingredients", e.target.value)}
@@ -383,8 +375,6 @@ export default function HomePage() {
             <p className="mt-1 text-xs text-gray-400">
               {format(t.home.servingsRange, { min: SERVINGS_MIN, max: SERVINGS_MAX })}
             </p>
-            <p className="mt-1 text-xs leading-relaxed text-gray-400">{t.home.palmNote}
-            </p>
           </div>
           <div>
             <label className={labelCls} htmlFor="cookMinutes">
@@ -401,6 +391,7 @@ export default function HomePage() {
             />
           </div>
         </div>
+        <p className="-mt-1 text-xs leading-relaxed text-gray-400">{t.home.palmNote}</p>
 
         {error && (
           <div className="nv-error">
@@ -416,22 +407,29 @@ export default function HomePage() {
           >
             {USES_REMOTE_AI ? t.home.generateAi : t.home.generateDemo}
           </button>
-          <Link href="/meal-plan" className="nv-press block text-center text-sm font-medium text-brand-700 hover:underline">
+          <Link
+            href="/meal-plan"
+            data-testid="weekly-cta"
+            className="nv-btn-secondary flex min-h-11 w-full items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-3 text-center text-sm font-medium text-brand-700 hover:bg-gray-50"
+          >
             {t.home.weeklyCta}
           </Link>
         </div>
       </form>
+      </div>
 
-      <div className="mt-6 space-y-4">
-        <DiningCodeCard />
-        <p className="text-center text-sm text-gray-500">
+      <div className="nv-home__aside">
+        <DailyNutrition />
+        <DiningCodeCard compact />
+        <OnboardingGuide />
+        <HomeMoment />
+        <p className="nv-home__supp text-center text-xs leading-relaxed text-gray-500">
           {t.home.supplementsLead}{" "}
           <Link href="/supplements" className="font-medium text-brand-700 underline">
             {t.home.supplementsLink}
           </Link>{" "}
           {t.home.supplementsTail}
         </p>
-      </div>
       </div>
     </div>
   );
