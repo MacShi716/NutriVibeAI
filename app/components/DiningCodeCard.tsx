@@ -56,7 +56,7 @@ export default function DiningCodeCard({ compact }: { compact?: boolean }) {
           href={url}
           target="_blank"
           rel="noreferrer"
-          className="nv-btn inline-flex rounded-lg bg-brand-600 px-3 py-2 text-xs font-bold text-white hover:bg-brand-700"
+          className="nv-btn inline-flex min-h-11 items-center rounded-lg bg-brand-600 px-3 py-2 text-xs font-bold text-white hover:bg-brand-700"
         >
           {query.trim() ? t.dining.search : t.dining.home}
         </a>
@@ -64,7 +64,7 @@ export default function DiningCodeCard({ compact }: { compact?: boolean }) {
           href={DININGCODE_HOME}
           target="_blank"
           rel="noreferrer"
-          className="nv-btn-secondary inline-flex rounded-lg border border-gray-300 px-3 py-2 text-xs font-medium text-gray-600 hover:bg-gray-50"
+          className="nv-btn-secondary inline-flex min-h-11 items-center rounded-lg border border-gray-300 px-3 py-2 text-xs font-medium text-gray-600 hover:bg-gray-50"
         >
           {t.dining.nearby}
         </a>

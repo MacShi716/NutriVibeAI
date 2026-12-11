@@ -267,6 +267,10 @@ export const en: Messages = {
     expires: "Use-by · optional",
     amount: "Amount on hand · optional",
     amountPlaceholder: "Example: 200g, 2 pieces",
+    detailsTitle: "Amount · purchased · use-by",
+    detailsHint: "Tap an ingredient to fill these in. You can skip them.",
+    expandAll: "Expand all",
+    collapseAll: "Collapse details",
   },
   expiryBanner: {
     title: "Use-by dates.",

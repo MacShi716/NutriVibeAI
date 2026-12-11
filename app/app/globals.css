@@ -3818,37 +3818,87 @@ html[data-theme="dark"] .nv-page input[type="time"] {
   }
 }
 
-/* R6. Desktop: golden-ratio split on the home page. Main column 61.8%, helper
-   column 38.2%. Phones keep the single column (wrappers use display: contents). */
+/* R6. Home layout (rebalanced). Desktop >= 1024px: golden-ratio two columns,
+   form 61.8% on the left, 3D plate + nutrition + dining + guide 38.2% on the
+   right, so both columns end at about the same height. Phones: one column in
+   the order intro, 3D plate, form, helper cards. */
+.nv-home {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gr-space-md);
+}
+.nv-home__intro {
+  min-width: 0;
+}
+.nv-home__stage:empty {
+  display: none;
+}
+.nv-home__stage .nv-hero3d {
+  margin-bottom: 0;
+}
 .nv-home__aside,
 .nv-home__main {
-  display: contents;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gr-space-md);
+  min-width: 0;
 }
-@media (min-width: 1100px) {
+.nv-home__aside > * {
+  margin-bottom: 0 !important;
+}
+.nv-home .nv-hero3d__viewport {
+  height: 208px;
+}
+@media (min-width: 640px) {
+  .nv-home .nv-hero3d__viewport {
+    height: 261px;
+  }
+}
+@media (min-width: 1024px) {
   .nv-home {
     max-width: var(--gr-content-wide);
     display: grid;
-    grid-template-columns: 1.618fr 1fr;
-    column-gap: var(--gr-space-xl);
+    grid-template-columns: minmax(0, 1.618fr) minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    column-gap: var(--gr-space-lg);
+    row-gap: 0;
     align-items: start;
   }
   .nv-home > .nv-hero-atmos {
     grid-column: 1 / -1;
+    grid-row: 1 / 2;
+  }
+  .nv-home__intro {
+    grid-column: 1 / -1;
     grid-row: 1;
+    margin-bottom: var(--gr-space-md);
   }
   .nv-home__main {
-    display: block;
     grid-column: 1;
-    grid-row: 2;
-    min-width: 0;
+    grid-row: 2 / 4;
   }
-  .nv-home__aside {
-    display: block;
+  .nv-home__stage {
     grid-column: 2;
     grid-row: 2;
-    min-width: 0;
-    position: sticky;
-    top: var(--gr-space-lg);
+    margin-bottom: var(--gr-space-md);
+  }
+  .nv-home__aside {
+    grid-column: 2;
+    grid-row: 3;
+    align-self: stretch;
+  }
+  /* The supplements note fills whatever height is left, so both columns end together. */
+  .nv-home__supp {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--gr-space-md);
+    border: 1px dashed var(--nv-line-strong);
+    border-radius: var(--nv-r-compact);
+  }
+  .nv-home .nv-hero3d__viewport {
+    height: 261px;
   }
 }
 
@@ -3856,4 +3906,168 @@ html[data-theme="dark"] .nv-page input[type="time"] {
 .nv-home__main > * {
   position: relative;
   z-index: 1;
+}
+
+
+/* Pantry details: chips first, details on demand (progressive form). */
+.nv-pantry {
+  display: grid;
+  gap: var(--gr-space-xs);
+}
+.nv-pantry__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gr-space-xs) var(--gr-space-sm);
+}
+.nv-pantry__title {
+  flex: 1 1 14rem;
+  min-width: 0;
+  margin: 0;
+  color: var(--nv-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.nv-pantry__hint {
+  display: block;
+  color: var(--nv-muted);
+  font-size: 0.6875rem;
+  font-weight: 400;
+  opacity: 0.85;
+}
+.nv-pantry__toggle {
+  min-height: 44px;
+  padding: 0 var(--gr-space-md);
+  border: 1px solid var(--nv-line);
+  border-radius: 999px;
+  background: var(--nv-surface);
+  color: var(--nv-accent-ink, var(--nv-ink));
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.nv-pantry__toggle:hover {
+  background: var(--nv-surface-2);
+}
+.nv-pantry__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gr-space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nv-pantry__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.382rem;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 0 var(--gr-space-sm);
+  border: 1px solid var(--nv-line);
+  border-radius: 999px;
+  background: var(--nv-surface);
+  color: var(--nv-ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.nv-pantry__chip:hover,
+.nv-pantry__chip.is-open {
+  border-color: var(--nv-accent, #23825a);
+  background: var(--nv-accent-soft, var(--nv-surface-2));
+}
+.nv-pantry__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nv-pantry__badge {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--nv-surface-2);
+  color: var(--nv-muted);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.nv-pantry__badge.is-soon {
+  background: rgba(217, 119, 6, 0.14);
+  color: #b45309;
+}
+.nv-pantry__badge.is-expired {
+  background: rgba(220, 38, 38, 0.14);
+  color: #dc2626;
+}
+html[data-theme="dark"] .nv-pantry__badge.is-soon {
+  color: #fbbf24;
+}
+html[data-theme="dark"] .nv-pantry__badge.is-expired {
+  color: #f87171;
+}
+.nv-pantry__caret {
+  width: 0.4rem;
+  height: 0.4rem;
+  margin-left: 0.1rem;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  opacity: 0.55;
+  transform: translateY(-1px) rotate(45deg);
+  transition: transform 0.2s ease-out;
+}
+.nv-pantry__chip.is-open .nv-pantry__caret {
+  transform: translateY(1px) rotate(225deg);
+}
+.nv-pantry__panel {
+  padding: var(--gr-space-sm) var(--gr-space-md);
+}
+.nv-pantry__panel-name {
+  margin: 0 0 0.382rem;
+  color: var(--nv-ink);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+.nv-pantry__fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gr-space-xs) var(--gr-space-sm);
+}
+.nv-pantry__amount {
+  grid-column: 1 / -1;
+}
+@media (min-width: 640px) {
+  .nv-pantry__fields {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .nv-pantry__amount {
+    grid-column: auto;
+  }
+}
+.nv-pantry__prio {
+  display: flex;
+  align-items: center;
+  gap: var(--gr-space-xs);
+  min-height: 44px;
+  color: var(--nv-ink);
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nv-pantry__caret {
+    transition: none;
+  }
+}
+
+/* Form actions: generate (61.8%) beside the weekly plan link (38.2%). */
+.nv-form__actions {
+  grid-template-columns: minmax(0, 1.618fr) minmax(0, 1fr);
+  align-items: stretch;
+}
+.nv-form__actions .nv-btn,
+.nv-form__actions .nv-btn-secondary {
+  min-height: 48px;
+  font-size: 0.8125rem;
+  line-height: 1.3;
 }

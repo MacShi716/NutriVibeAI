@@ -289,6 +289,10 @@ export const ko = {
     expires: "유통기한 · 선택",
     amount: "보유량 · 선택",
     amountPlaceholder: "예: 200g, 2개",
+    detailsTitle: "보유량 · 구매일 · 유통기한",
+    detailsHint: "재료를 누르면 입력할 수 있습니다. 비워 두어도 추천받을 수 있습니다.",
+    expandAll: "전체 펼치기",
+    collapseAll: "상세 접기",
   },
   expiryBanner: {
     title: "유통기한 안내.",
