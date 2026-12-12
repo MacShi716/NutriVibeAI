@@ -140,7 +140,7 @@ class VercelEntryTests(unittest.TestCase):
             ),
             (
                 {"task": "meal_plan", "startDate": "2026-11-23", "conditions": _conditions(), "pinned": []},
-                json.dumps({"days": [{"date": "2026-11-23", "meals": []}]}, ensure_ascii=False),
+                json.dumps({"days": [{"date": "2026-11-23", "meals": [dict(json.loads(_swap_text()), slot="lunch")]}]}, ensure_ascii=False),
                 [index.TEXT_MODEL, index.TEXT_FALLBACK],
                 lambda data: data["provider"] == "zhipu" and "days" in data["text"],
             ),

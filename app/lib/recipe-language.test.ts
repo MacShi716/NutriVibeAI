@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { alignResultLanguage, hasKoreanText } from "./recipe-language";
+import { alignResultLanguage, hasHangul, hasKoreanText, isWrongLanguageForUi } from "./recipe-language";
 import type { GenerateResult, Recipe } from "./types";
 
 function recipe(id: string, title: string, description: string, names: string[]): Recipe {
@@ -56,5 +56,18 @@ describe("recipe language alignment", () => {
     assert.equal(alignResultLanguage(ko, "ko"), ko);
     const zh = result("zh", [recipe("r-2", "西红柿炒鸡蛋", "家常菜", ["鸡蛋"])]);
     assert.equal(alignResultLanguage(zh, "zh"), zh);
+  });
+});
+
+describe("wrong-language guard for plans and swaps", () => {
+  it("flags Hangul on zh/en screens only", () => {
+    assert.equal(hasHangul("牛肉炒青菜"), false);
+    assert.equal(hasHangul("소고기볶음"), true);
+    assert.equal(isWrongLanguageForUi("소고기볶음", "zh"), true);
+    assert.equal(isWrongLanguageForUi("소고기볶음", "en"), true);
+    assert.equal(isWrongLanguageForUi("소고기볶음", "ko"), false);
+    assert.equal(isWrongLanguageForUi("牛肉炒青菜", "zh"), false);
+    assert.equal(isWrongLanguageForUi("Beef stir-fry", "en"), false);
+    assert.equal(isWrongLanguageForUi('{"days":[{"meals":[{"title":"鸡蛋汤 (달걀)"}]}]}', "zh"), true);
   });
 });

@@ -55,9 +55,21 @@ export default function MealPlanPage() {
   const [plan, setPlan] = useState<WeeklyPlan | null>(null);
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState("");
+  const [waited, setWaited] = useState(0);
   const [error, setError] = useState("");
   const [note, setNote] = useState<Note | null>(null);
   const [justMade, setJustMade] = useState(false);
+
+  // The AI takes a while; show real elapsed seconds on the busy button instead of a silent wait.
+  useEffect(() => {
+    setWaited(0);
+    if (!busy) return;
+    const started = Date.now();
+    const id = setInterval(() => setWaited(Math.floor((Date.now() - started) / 1000)), 1000);
+    return () => clearInterval(id);
+  }, [busy]);
+  const withWait = (label: string) =>
+    busy && waited >= 3 ? `${label} · ${format(t.generation.elapsed, { n: waited })}` : label;
   const [pendingMeals, setPendingMeals] = useState<Recipe[] | null>(null);
 
   useEffect(() => {
@@ -238,7 +250,7 @@ export default function MealPlanPage() {
             plan ? "px-4 py-2 text-sm" : "px-5 py-3 text-base"
           }`}
         >
-          {busy === "generate" ? t.mealPlan.generating : t.mealPlan.generate}
+          {busy === "generate" ? withWait(t.mealPlan.generating) : t.mealPlan.generate}
         </button>
         <button
           type="button"
@@ -246,7 +258,7 @@ export default function MealPlanPage() {
           onClick={() => void generate(true)}
           className="nv-btn-secondary rounded-lg border border-brand-600 px-4 py-2 text-sm font-bold text-brand-700 hover:bg-brand-50 disabled:opacity-50"
         >
-          {busy === "regen" ? t.mealPlan.regenerating : t.mealPlan.regen}
+          {busy === "regen" ? withWait(t.mealPlan.regenerating) : t.mealPlan.regen}
         </button>
       </div>
 
@@ -265,7 +277,7 @@ export default function MealPlanPage() {
             onClick={() => void generate(false)}
             className="nv-btn mt-4 w-full rounded-lg bg-brand-600 px-4 py-3 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-50 sm:w-auto"
           >
-            {busy === "generate" ? t.mealPlan.generating : t.mealPlan.generate}
+            {busy === "generate" ? withWait(t.mealPlan.generating) : t.mealPlan.generate}
           </button>
         </div>
       )}
@@ -385,7 +397,7 @@ export default function MealPlanPage() {
                                 disabled={busy !== ""}
                                 onClick={() => void swap(day.date, meal.slot)}
                               >
-                                {busy === key ? t.mealPlan.swapping : t.mealPlan.swap}
+                                {busy === key ? withWait(t.mealPlan.swapping) : t.mealPlan.swap}
                               </button>
                               <button
                                 type="button"
