@@ -195,7 +195,8 @@ export const en: Messages = {
   generation: {
     title: "Generating AI recipes",
     ready: "Recipes are ready. Opening the results.",
-    wait: "Generating recipes usually takes 10–20 seconds.",
+    wait: "The AI writes your recipes live, which usually takes 5–15 seconds.",
+    elapsed: "{n}s elapsed",
     step1: "Reading your conditions",
     step1desc: "Ingredients, preferences, and limits",
     step2: "Building the prompt",

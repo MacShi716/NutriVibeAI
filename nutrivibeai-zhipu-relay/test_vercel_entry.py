@@ -162,7 +162,7 @@ class VercelEntryTests(unittest.TestCase):
                 index._hits.clear()
                 seen = {}
 
-                def fake_chat(messages, model_list, max_tokens, temperature, text=text, models=models):
+                def fake_chat(messages, model_list, max_tokens, temperature, text=text, models=models, **kwargs):
                     seen["models"] = list(model_list)
                     return text, None
 

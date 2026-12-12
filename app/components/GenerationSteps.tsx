@@ -2,6 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { useUi } from "@/components/UiProvider";
+import { format } from "@/i18n/text";
+
+/** Index of the "call the AI" step: the one that really takes time. */
+export const AI_STEP = 2;
 
 export default function GenerationSteps({ done }: { done: boolean }) {
   const { t } = useUi();
@@ -13,16 +17,26 @@ export default function GenerationSteps({ done }: { done: boolean }) {
     { label: t.generation.step5, desc: t.generation.step5desc },
   ];
   const [timerStep, setTimerStep] = useState(0);
+  const [elapsed, setElapsed] = useState(0);
   const step = done ? steps.length : timerStep;
 
   useEffect(() => {
-    // 마지막 단계는 응답이 도착한 뒤(done)에만 완료로 표시한다
+    // Only the local steps (conditions, prompt) advance on a short timer. The AI call is the
+    // slow part, so it stays active until the answer is really in, and the last two steps are
+    // completed only by `done` rather than by a fake timer.
     const timers: ReturnType<typeof setTimeout>[] = [];
-    for (let i = 1; i < steps.length; i++) {
-      timers.push(setTimeout(() => setTimerStep(i), i * 650));
+    for (let i = 1; i <= AI_STEP; i++) {
+      timers.push(setTimeout(() => setTimerStep(i), i * 450));
     }
     return () => timers.forEach(clearTimeout);
-  }, [steps.length]);
+  }, []);
+
+  useEffect(() => {
+    if (done) return;
+    const started = Date.now();
+    const id = setInterval(() => setElapsed(Math.floor((Date.now() - started) / 1000)), 1000);
+    return () => clearInterval(id);
+  }, [done]);
 
   return (
     <div className="nv-card p-6">
@@ -56,7 +70,14 @@ export default function GenerationSteps({ done }: { done: boolean }) {
                 <div className={`text-sm font-semibold ${finished || active ? "text-gray-900" : "text-gray-500"}`}>
                   {s.label}
                 </div>
-                <div className="text-xs text-gray-500">{s.desc}</div>
+                <div className="text-xs text-gray-500">
+                  {s.desc}
+                  {active && i === AI_STEP && elapsed >= 2 && (
+                    <span className="ml-1 tabular-nums" data-testid="generation-elapsed">
+                      · {format(t.generation.elapsed, { n: elapsed })}
+                    </span>
+                  )}
+                </div>
               </div>
             </li>
           );
