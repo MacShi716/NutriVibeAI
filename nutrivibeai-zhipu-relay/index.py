@@ -13,6 +13,7 @@ import json
 import os
 import re
 import socket
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -82,6 +83,8 @@ SYSTEM_VISION = (
 )
 
 _hits: dict[str, list[float]] = defaultdict(list)
+# Why the last upstream call on this thread failed (status code or kind only, never a body).
+_detail = threading.local()
 
 
 def _parse_event(event):
@@ -496,18 +499,21 @@ def _chat(messages, models, max_tokens, temperature, timeout=UPSTREAM_TIMEOUT, r
                 data = json.loads(resp.read().decode("utf-8"))
         except urllib.error.HTTPError as err:
             status = getattr(err, "code", 0)
+            _detail.value = "http_%s" % status
             # Do not retry rate limits; do not read or forward the body.
             if status == 429:
                 return None, "upstream"
             last_err = "upstream"
             continue
         except (socket.timeout, TimeoutError):
+            _detail.value = "timeout"
             # A slow upstream is not helped by waiting on a second model.
             last_err = "upstream"
             if not retry_on_timeout:
                 break
             continue
         except Exception:
+            _detail.value = "error"
             last_err = "upstream"
             continue
         try:
@@ -639,6 +645,8 @@ def _language_ok(recipe, locale):
 
 
 def _one_recipe(conditions, locale, variant):
+    """Returns (recipe, error, reason). reason is a status code or kind, never an upstream body."""
+    _detail.value = ""
     prompt = _build_recipe_prompt(conditions, locale, variant)
     text, err = _chat(
         [
@@ -652,11 +660,12 @@ def _one_recipe(conditions, locale, variant):
         retry_on_timeout=False,
     )
     if err:
-        return None, err
-    for recipe in _parse_recipes(text):
+        return None, err, getattr(_detail, "value", "") or err
+    parsed = _parse_recipes(text)
+    for recipe in parsed:
         if _language_ok(recipe, locale):
-            return recipe, None
-    return None, "upstream"
+            return recipe, None, ""
+    return None, "upstream", "language" if parsed else "parse"
 
 
 def _handle_recipes(data):
@@ -669,10 +678,15 @@ def _handle_recipes(data):
     with concurrent.futures.ThreadPoolExecutor(max_workers=RECIPE_FANOUT) as pool:
         futures = [pool.submit(_one_recipe, conditions, locale, i) for i in range(RECIPE_FANOUT)]
         results = [f.result() for f in futures]
+    # Operational log: counts and failure kinds only.
+    print(
+        "recipes locale=%s ok=%d/%d failed=%s"
+        % (locale, sum(1 for _, err, _ in results if not err), len(results), [why for _, err, why in results if err])
+    )
     recipes = []
     seen = set()
     first_err = "upstream"
-    for recipe, err in results:
+    for recipe, err, _ in results:
         if err:
             first_err = err
             continue
