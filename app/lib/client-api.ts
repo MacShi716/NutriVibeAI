@@ -1,10 +1,10 @@
-import { readStoredLocale } from "@/i18n/locale";
+import { parseLocale, readStoredLocale } from "@/i18n/locale";
 import { parseConditions } from "./conditions";
 import { isIsoDate } from "./dates";
 import { finalizeRecipes, recipesFromLibrary } from "./gemini";
 import { localeOf } from "./recipe-library";
 import { ensurePlanRecipeIds, ensureRecipeIds } from "./recipe-ids";
-import { alignResultLanguage } from "./recipe-language";
+import { alignResultLanguage, hasKoreanText, isWrongLanguageForUi } from "./recipe-language";
 import { HAS_RELAY, RELAY_URL, STATIC_HOST } from "./host";
 import { createWeeklyPlan, swapWeeklyMeal, type PinnedMeal } from "./mealplan";
 import { orderIngredientsForGeneration } from "./pantry";
@@ -146,6 +146,10 @@ function remoteError(failure: ApiFailure): string | null {
 
 /** The relay answers in about 10 s; past this the built-in library is shown instead of an endless spinner. */
 export const RECIPE_REQUEST_TIMEOUT_MS = 45_000;
+/** Weekly plan: the relay runs one short call per day in parallel (about 20-40 s). */
+export const PLAN_REQUEST_TIMEOUT_MS = 100_000;
+/** Swapping one dish is a single short call. */
+export const SWAP_REQUEST_TIMEOUT_MS = 60_000;
 
 /** The UI language always decides the recipe language, whatever an older saved form carried. */
 function withUiLocale(body: unknown): unknown {
@@ -219,7 +223,8 @@ export async function requestWeeklyPlan(input: {
   conditions: unknown;
   pinned: PinnedMeal[];
 }): Promise<{ ok: true; plan: WeeklyPlan } | { ok: false; error: string }> {
-  const conditions = withLocale(input.conditions);
+  const conditions = withUiLocale(input.conditions);
+  const uiLocale = parseLocale((conditions as { locale?: string }).locale);
   const payload = HAS_RELAY
     ? { task: "meal_plan", startDate: input.startDate, conditions, pinned: input.pinned }
     : {
@@ -228,9 +233,16 @@ export async function requestWeeklyPlan(input: {
         conditions,
         pinned: input.pinned,
       };
-  const remote = await postJson<{ plan?: WeeklyPlan; text?: string; provider?: string }>(mealPlanUrl(), payload);
+  const remote = await postJson<{ plan?: WeeklyPlan; text?: string; provider?: string }>(
+    mealPlanUrl(),
+    payload,
+    PLAN_REQUEST_TIMEOUT_MS
+  );
   if (remote.ok && remote.data.plan) return { ok: true, plan: ensurePlanRecipeIds(remote.data.plan) };
-  if (remote.ok && typeof remote.data.text === "string" && remote.data.text.trim()) {
+  const planText = remote.ok && typeof remote.data.text === "string" ? remote.data.text : "";
+  // A wrong-language answer (older relay) is dropped and the built-in library fills the week.
+  const wrongLanguage = planText.trim() !== "" && isWrongLanguageForUi(planText, uiLocale);
+  if (remote.ok && planText.trim() && !wrongLanguage) {
     const check = parseConditions(conditions);
     if (!check.ok) return { ok: false, error: check.error };
     if (!check.data.ingredients.trim()) {
@@ -244,7 +256,7 @@ export async function requestWeeklyPlan(input: {
         startDate: input.startDate,
         pinned: input.pinned,
         allowRemote: false,
-        aiText: remote.data.text,
+        aiText: planText,
         aiProvider: remote.data.provider === "zhipu" ? "zhipu" : "zhipu",
       });
       return { ok: true, plan };
@@ -252,9 +264,11 @@ export async function requestWeeklyPlan(input: {
       return { ok: false, error: "주간 식단을 만들지 못했습니다. 잠시 후 다시 시도해 주세요." };
     }
   }
-  if (remote.ok) return { ok: false, error: "주간 식단을 만들지 못했습니다." };
-  const message = remoteError(remote.failure);
-  if (message) return { ok: false, error: message };
+  if (remote.ok && !wrongLanguage) return { ok: false, error: "주간 식단을 만들지 못했습니다." };
+  if (!remote.ok) {
+    const message = remoteError(remote.failure);
+    if (message) return { ok: false, error: message };
+  }
 
   const check = parseConditions(conditions);
   if (!check.ok) return { ok: false, error: check.error };
@@ -281,7 +295,7 @@ export async function requestMealSwap(input: {
   slot: MealSlot;
   avoidTitles: string[];
 }): Promise<{ ok: true; recipe: Recipe } | { ok: false; error: string }> {
-  const conditions = withLocale(input.conditions);
+  const conditions = withUiLocale(input.conditions);
   const payload = HAS_RELAY
     ? { task: "swap", conditions, slot: input.slot, avoidTitles: input.avoidTitles }
     : {
@@ -290,8 +304,18 @@ export async function requestMealSwap(input: {
         slot: input.slot,
         avoidTitles: input.avoidTitles,
       };
-  const remote = await postJson<{ recipe?: Recipe; provider?: string }>(mealPlanUrl(), payload);
-  if (remote.ok && remote.data.recipe) {
+  const remote = await postJson<{ recipe?: Recipe; provider?: string }>(
+    mealPlanUrl(),
+    payload,
+    SWAP_REQUEST_TIMEOUT_MS
+  );
+  // A wrong-language dish (older relay) is dropped and a built-in recipe is used instead.
+  const wrongLanguage =
+    remote.ok &&
+    remote.data.recipe !== undefined &&
+    parseLocale((conditions as { locale?: string }).locale) !== "ko" &&
+    hasKoreanText([remote.data.recipe]);
+  if (remote.ok && remote.data.recipe && !wrongLanguage) {
     const check = parseConditions(conditions);
     if (!check.ok) return { ok: false, error: check.error };
     const swapped = await swapWeeklyMeal({
@@ -305,7 +329,7 @@ export async function requestMealSwap(input: {
     });
     if (swapped.recipe) return { ok: true, recipe: ensureRecipeIds([swapped.recipe])[0] };
   }
-  if (remote.ok && !remote.data.recipe) return { ok: false, error: "다른 레시피를 찾지 못했습니다." };
+  if (remote.ok && !remote.data.recipe && !wrongLanguage) return { ok: false, error: "다른 레시피를 찾지 못했습니다." };
   if (!remote.ok) {
     const message = remoteError(remote.failure);
     if (message) return { ok: false, error: message };

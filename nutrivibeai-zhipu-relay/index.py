@@ -49,6 +49,19 @@ RECIPE_TIMEOUT = 30
 RECIPE_MAX_TOKENS = 1100
 LOCALES = ("ko", "zh", "en")
 
+# Weekly plan: one call per day (up to 3 meals) instead of one 8192-token call for 21 meals,
+# which ran past two minutes and fell back. Calls are short, so a 429 or a bad answer is
+# retried once inside a time budget; a chunk that still fails is simply left for the browser
+# to fill from the built-in library.
+PLAN_CHUNK = 3
+PLAN_MAX_WORKERS = 7
+PLAN_TIMEOUT = 45
+PLAN_MAX_TOKENS = 1800
+SWAP_TIMEOUT = 40
+SWAP_MAX_TOKENS = 1100
+RETRY_BUDGET_S = 40
+RETRY_REASONS = ("parse", "language", "http_429")
+
 RATE_LIMIT = 12
 RATE_WINDOW_S = 60
 VISION_RATE_LIMIT = 6
@@ -396,79 +409,6 @@ def _week_dates(start):
     return [(first + datetime.timedelta(days=i)).isoformat() for i in range(7)]
 
 
-def _build_week_prompt(c, start_date, pinned_keys):
-    open_slots = []
-    for date in _week_dates(start_date):
-        for slot in ("breakfast", "lunch", "dinner"):
-            if f"{date}|{slot}" not in pinned_keys:
-                target = f" (열량 약 {round(c['goalCalories'] * _slot_share(slot))} kcal)" if c["goalCalories"] else ""
-                protein = (
-                    f", 단백질 약 {round(c['goalProtein'] * _slot_share(slot))}g" if c["goalProtein"] else ""
-                )
-                open_slots.append(f"- {date} {_slot_label(slot)}{target}{protein}")
-    if not open_slots:
-        return None
-    lines = [
-        "아래 조건으로 요청한 끼니만 JSON으로 구성하십시오.",
-        f"- 보유 식재료: {c['ingredients'] or '없음'}",
-        f"- 식사 인원: {c['servings']}명",
-        f"- 조리 시간: {c['cookMinutes']}분 이내",
-    ]
-    if c["goalCalories"]:
-        lines.append(f"- 하루 목표 열량: {c['goalCalories']} kcal")
-    if c["goalProtein"]:
-        lines.append(f"- 하루 목표 단백질: {c['goalProtein']} g")
-    lines.extend(
-        [
-            f"- 식습관 및 선호: {c['preferences'] or '제한 없음'}",
-            f"- 기피 및 알레르기: {c['restrictions'] or '없음'}",
-        ]
-    )
-    if c["prioritizeExpiring"]:
-        lines.append("- 목록 앞쪽 식재료는 유통기한이 가까우므로 우선 사용하십시오.")
-    lines.extend(
-        [
-            "- 보유 식재료를 우선 사용하고, 제한 식재료는 절대 넣지 마십시오.",
-            "- 같은 요리가 한 주에 반복되지 않게 하십시오.",
-            "- nutrition에는 calories, protein, carbs, fat 숫자를 넣으십시오. 값은 참고용 추정치입니다.",
-            '{"days":[{"date":"YYYY-MM-DD","meals":[{"slot":"breakfast","title":"요리명","description":"한 줄 설명","ingredients":[{"name":"재료","amount":"200g"}],"steps":["조리 1","조리 2"],"cookMinutes":20,"servings":2,"nutrition":{"calories":0,"protein":0,"carbs":0,"fat":0}}]}]}',
-            "요청한 끼니:",
-            *open_slots,
-        ]
-    )
-    return "\n".join(lines)
-
-
-def _build_swap_prompt(c, slot, avoid):
-    lines = [
-        "가정식 레시피 하나를 JSON 객체로만 출력하십시오.",
-        f"- 끼니: {_slot_label(slot)}",
-        f"- 보유 식재료: {c['ingredients'] or '없음'}",
-        f"- 인원: {c['servings']}명, 조리 {c['cookMinutes']}분 이내",
-    ]
-    if c["goalCalories"]:
-        lines.append(f"- 이 끼니 목표 열량 약 {round(c['goalCalories'] * _slot_share(slot))} kcal")
-    if c["goalProtein"]:
-        lines.append(f"- 이 끼니 단백질 약 {round(c['goalProtein'] * _slot_share(slot))}g")
-    lines.extend(
-        [
-            f"- 선호: {c['preferences'] or '제한 없음'}",
-            f"- 제외: {c['restrictions'] or '없음'}",
-        ]
-    )
-    if avoid:
-        lines.append(f"- 다음 요리명은 피하십시오: {', '.join(avoid)}")
-    if c["prioritizeExpiring"]:
-        lines.append("- 목록 앞쪽 재료(유통기한 임박)를 우선 사용하십시오.")
-    lines.extend(
-        [
-            "- nutrition.calories, protein, carbs, fat 숫자를 포함하십시오.",
-            '{"title":"","description":"","ingredients":[{"name":"","amount":""}],"steps":["",""],"cookMinutes":20,"servings":2,"nutrition":{"calories":0,"protein":0,"carbs":0,"fat":0}}',
-        ]
-    )
-    return "\n".join(lines)
-
-
 def _api_key():
     return (os.environ.get("ZHIPU_API_KEY") or "").strip()
 
@@ -687,28 +627,52 @@ def _language_ok(recipe, locale):
     return _HANGUL.search(text) is None and (locale == "zh" or _HAN.search(text) is None)
 
 
-def _one_recipe(conditions, locale, variant):
-    """Returns (recipe, error, reason). reason is a status code or kind, never an upstream body."""
+def _ask(locale, prompt, max_tokens, timeout):
+    """One short model call. Returns (text, error, reason); reason is a status code or kind only."""
     _detail.value = ""
-    prompt = _build_recipe_prompt(conditions, locale, variant)
     text, err = _chat(
         [
             {"role": "system", "content": SYSTEM_RECIPE_BY_LOCALE[locale]},
             {"role": "user", "content": prompt},
         ],
         _text_models(),
-        max_tokens=RECIPE_MAX_TOKENS,
+        max_tokens=max_tokens,
         temperature=0.7,
-        timeout=RECIPE_TIMEOUT,
+        timeout=timeout,
         retry_on_timeout=False,
     )
     if err:
         return None, err, getattr(_detail, "value", "") or err
-    parsed = _parse_recipes(text)
-    for recipe in parsed:
-        if _language_ok(recipe, locale):
-            return recipe, None, ""
-    return None, "upstream", "language" if parsed else "parse"
+    return text, None, ""
+
+
+def _with_retry(attempt):
+    """Run attempt() -> (value, error, reason); try once more for a bad answer or a 429."""
+    started = time.monotonic()
+    result = attempt()
+    if result[1] and result[2] in RETRY_REASONS and time.monotonic() - started < RETRY_BUDGET_S:
+        if result[2] == "http_429":
+            time.sleep(1.5)
+        result = attempt()
+    return result
+
+
+def _one_recipe(conditions, locale, variant):
+    """Returns (recipe, error, reason)."""
+
+    def attempt():
+        text, err, why = _ask(
+            locale, _build_recipe_prompt(conditions, locale, variant), RECIPE_MAX_TOKENS, RECIPE_TIMEOUT
+        )
+        if err:
+            return None, err, why
+        parsed = _parse_recipes(text)
+        for recipe in parsed:
+            if _language_ok(recipe, locale):
+                return recipe, None, ""
+        return None, "upstream", "language" if parsed else "parse"
+
+    return _with_retry(attempt)
 
 
 def _handle_recipes(data):
@@ -745,6 +709,153 @@ def _handle_recipes(data):
     return 200, {"recipes": recipes, "provider": "zhipu", "usedMock": False, "locale": locale}
 
 
+_SLOT_NAMES = {
+    "ko": {"breakfast": "아침", "lunch": "점심", "dinner": "저녁"},
+    "zh": {"breakfast": "早餐", "lunch": "午餐", "dinner": "晚餐"},
+    "en": {"breakfast": "breakfast", "lunch": "lunch", "dinner": "dinner"},
+}
+
+_PLAN_TEXT = {
+    "ko": {
+        "intro": "아래 조건으로 요청한 끼니만 JSON으로 구성하십시오.",
+        "daily_cal": "- 하루 목표 열량: {} kcal",
+        "daily_pro": "- 하루 목표 단백질: {} g",
+        "target": " (열량 약 {} kcal)",
+        "target_pro": " (열량 약 {} kcal, 단백질 약 {}g)",
+        "pro_only": " (단백질 약 {}g)",
+        "hint": "- 이번 묶음의 요리 유형 제안: {} (보유 식재료와 맞지 않으면 바꿔도 됩니다)",
+        "hints": ["볶음 또는 구이", "국, 찌개, 죽", "덮밥, 비빔밥, 면 한 그릇", "찜 또는 조림", "전 또는 부침", "가벼운 샐러드나 무침을 곁들인 식사", "계란 또는 두부 중심 요리"],
+        "rules": [
+            "- 보유 식재료를 우선 사용하고, 기본 양념(소금, 간장, 설탕, 식용유, 물 등) 외에 없는 주재료를 추가하지 마십시오. 제한 식재료는 절대 넣지 마십시오.",
+            "- 요청한 끼니마다 서로 다른 요리를 제안하십시오.",
+            "- 간결하게 쓰십시오: 설명은 한 문장, 재료는 7개 이내, 조리 단계는 3~5단계로 각 한 문장.",
+            "- nutrition에는 calories, protein, carbs, fat 숫자를 넣으십시오. 값은 참고용 추정치입니다.",
+            "- 모든 문장은 한국어 높임말(합쇼체)로, 한자나 중국어는 쓰지 마십시오.",
+        ],
+        "schema": '{"days":[{"date":"YYYY-MM-DD","meals":[{"slot":"breakfast","title":"요리명","description":"한 줄 설명","ingredients":[{"name":"재료","amount":"200g"}],"steps":["조리 1","조리 2"],"cookMinutes":20,"servings":2,"nutrition":{"calories":0,"protein":0,"carbs":0,"fat":0}}]}]}',
+        "slots": "요청한 끼니:",
+        "swap_intro": "가정식 레시피 하나를 JSON 객체로만 출력하십시오.",
+        "swap_slot": "- 끼니: {}",
+        "swap_target": "- 이 끼니 목표 열량 약 {} kcal",
+        "swap_pro": "- 이 끼니 단백질 약 {}g",
+        "avoid": "- 다음 요리명은 피하십시오: {}",
+        "swap_schema": '{"title":"요리명","description":"한 줄 설명","ingredients":[{"name":"재료","amount":"200g"}],"steps":["조리 1","조리 2"],"cookMinutes":20,"servings":2,"nutrition":{"calories":0,"protein":0,"carbs":0,"fat":0}}',
+    },
+    "zh": {
+        "intro": "请按下面的条件，只为列出的餐次安排菜谱，只输出 JSON。",
+        "daily_cal": "- 每日目标热量：{} kcal",
+        "daily_pro": "- 每日目标蛋白质：{} g",
+        "target": "（热量约 {} kcal）",
+        "target_pro": "（热量约 {} kcal，蛋白质约 {}g）",
+        "pro_only": "（蛋白质约 {}g）",
+        "hint": "- 这一组的菜式建议：{}（如果不适合手头食材可以换）",
+        "hints": ["炒菜或煎烤类", "汤、羹或粥", "盖饭、拌饭或面食一碗式", "蒸菜或炖菜", "煎饼或蛋饼类", "搭配清爽凉拌菜的一餐", "以鸡蛋或豆腐为主的菜"],
+        "rules": [
+            "- 优先用手头食材，除了基础调料（盐、酱油、糖、食用油、水等）外，不要加入用户没有的主料；忌口食材一律不能用。",
+            "- 每个餐次给出不同的菜。",
+            "- 写得简洁：简介一句话，食材不超过 7 种，步骤 3～5 步，每步一句话。",
+            "- nutrition 里写 calories、protein、carbs、fat 数字，只是参考估算。",
+            "- 全部使用简体中文，不要出现韩文。",
+        ],
+        "schema": '{"days":[{"date":"YYYY-MM-DD","meals":[{"slot":"breakfast","title":"菜名","description":"一句话简介","ingredients":[{"name":"食材名","amount":"200g"}],"steps":["步骤 1","步骤 2"],"cookMinutes":20,"servings":2,"nutrition":{"calories":0,"protein":0,"carbs":0,"fat":0}}]}]}',
+        "slots": "需要安排的餐次（slot 必须用 breakfast、lunch、dinner）：",
+        "swap_intro": "请给出 1 道家常菜，只输出一个 JSON 对象。",
+        "swap_slot": "- 餐次：{}",
+        "swap_target": "- 这一餐目标热量约 {} kcal",
+        "swap_pro": "- 这一餐蛋白质约 {}g",
+        "avoid": "- 请避开这些菜名：{}",
+        "swap_schema": '{"title":"菜名","description":"一句话简介","ingredients":[{"name":"食材名","amount":"200g"}],"steps":["步骤 1","步骤 2"],"cookMinutes":20,"servings":2,"nutrition":{"calories":0,"protein":0,"carbs":0,"fat":0}}',
+    },
+    "en": {
+        "intro": "Plan only the listed meals from the conditions below and output JSON only.",
+        "daily_cal": "- Daily calorie goal: {} kcal",
+        "daily_pro": "- Daily protein goal: {} g",
+        "target": " (about {} kcal)",
+        "target_pro": " (about {} kcal, protein about {}g)",
+        "pro_only": " (protein about {}g)",
+        "hint": "- Dish style suggestion for this group: {} (change it if it does not suit the ingredients)",
+        "hints": ["stir-fry or pan-fried", "soup, stew or porridge", "one-bowl rice or noodles", "steamed or braised", "pancake or omelette style", "a meal with a light salad on the side", "egg or tofu centred"],
+        "rules": [
+            "- Use the ingredients on hand first; apart from basic seasonings (salt, soy sauce, sugar, cooking oil, water) do not add main ingredients the user lacks. Never use avoided ingredients.",
+            "- Give a different dish for every listed meal.",
+            "- Keep it short: a one-sentence description, at most 7 ingredients, 3-5 steps of one sentence each.",
+            "- Put numbers for calories, protein, carbs and fat in nutrition; they are rough estimates.",
+            "- Write everything in English only.",
+        ],
+        "schema": '{"days":[{"date":"YYYY-MM-DD","meals":[{"slot":"breakfast","title":"Dish name","description":"One-line description","ingredients":[{"name":"Ingredient","amount":"200g"}],"steps":["Step 1","Step 2"],"cookMinutes":20,"servings":2,"nutrition":{"calories":0,"protein":0,"carbs":0,"fat":0}}]}]}',
+        "slots": "Meals to plan (slot must be breakfast, lunch or dinner):",
+        "swap_intro": "Give 1 home-style recipe as a single JSON object only.",
+        "swap_slot": "- Meal: {}",
+        "swap_target": "- Target for this meal: about {} kcal",
+        "swap_pro": "- Protein for this meal: about {}g",
+        "avoid": "- Avoid these dish names: {}",
+        "swap_schema": '{"title":"Dish name","description":"One-line description","ingredients":[{"name":"Ingredient","amount":"200g"}],"steps":["Step 1","Step 2"],"cookMinutes":20,"servings":2,"nutrition":{"calories":0,"protein":0,"carbs":0,"fat":0}}',
+    },
+}
+
+
+def _plan_common(c, locale):
+    rt = _RECIPE_TEXT[locale]
+    pt = _PLAN_TEXT[locale]
+    lines = [
+        pt["intro"],
+        rt["have"].format(c["ingredients"] or rt["none"]),
+        rt["servings"].format(c["servings"]),
+        rt["minutes"].format(c["cookMinutes"]),
+    ]
+    return rt, pt, lines
+
+
+def _build_week_prompt(c, slots, locale="ko", chunk_index=0):
+    """slots: list of (date, slot) the model must plan in this call."""
+    locale = locale if locale in LOCALES else "ko"
+    rt, pt, lines = _plan_common(c, locale)
+    if c["goalCalories"]:
+        lines.append(pt["daily_cal"].format(c["goalCalories"]))
+    if c["goalProtein"]:
+        lines.append(pt["daily_pro"].format(c["goalProtein"]))
+    lines.append(rt["prefs"].format(c["preferences"] or rt["nolimit"]))
+    lines.append(rt["restr"].format(c["restrictions"] or rt["none"]))
+    if c["prioritizeExpiring"]:
+        lines.append(rt["expiring"])
+    lines.append(pt["hint"].format(pt["hints"][chunk_index % len(pt["hints"])]))
+    lines.extend(pt["rules"])
+    lines.append(pt["schema"])
+    lines.append(pt["slots"])
+    for date, slot in slots:
+        target = ""
+        cal = round(c["goalCalories"] * _slot_share(slot)) if c["goalCalories"] else None
+        pro = round(c["goalProtein"] * _slot_share(slot)) if c["goalProtein"] else None
+        if cal and pro:
+            target = pt["target_pro"].format(cal, pro)
+        elif cal:
+            target = pt["target"].format(cal)
+        elif pro:
+            target = pt["pro_only"].format(pro)
+        lines.append("- %s %s%s" % (date, _SLOT_NAMES[locale][slot], target))
+    return "\n".join(lines)
+
+
+def _build_swap_prompt(c, slot, avoid, locale="ko"):
+    locale = locale if locale in LOCALES else "ko"
+    rt, pt, lines = _plan_common(c, locale)
+    lines.insert(1, pt["swap_slot"].format(_SLOT_NAMES[locale][slot]))
+    lines[0] = pt["swap_intro"]
+    if c["goalCalories"]:
+        lines.append(pt["swap_target"].format(round(c["goalCalories"] * _slot_share(slot))))
+    if c["goalProtein"]:
+        lines.append(pt["swap_pro"].format(round(c["goalProtein"] * _slot_share(slot))))
+    lines.append(rt["prefs"].format(c["preferences"] or rt["nolimit"]))
+    lines.append(rt["restr"].format(c["restrictions"] or rt["none"]))
+    if avoid:
+        lines.append(pt["avoid"].format(", ".join(avoid)))
+    if c["prioritizeExpiring"]:
+        lines.append(rt["expiring"])
+    lines.extend(pt["rules"][:1] + pt["rules"][2:])
+    lines.append(pt["swap_schema"])
+    return "\n".join(lines)
+
+
 def _pinned_keys(value):
     keys = set()
     if not isinstance(value, list):
@@ -755,8 +866,46 @@ def _pinned_keys(value):
         date = item.get("date")
         slot = item.get("slot")
         if _iso_date(date) and slot in {"breakfast", "lunch", "dinner"}:
-            keys.add(f"{date}|{slot}")
+            keys.add("%s|%s" % (date, slot))
     return keys
+
+
+def _plan_chunk(conditions, locale, slots, index):
+    """One day-sized call. Returns ([(date, slot, recipe)], error, reason)."""
+    wanted = set(slots)
+
+    def attempt():
+        text, err, why = _ask(
+            locale, _build_week_prompt(conditions, slots, locale, index), PLAN_MAX_TOKENS, PLAN_TIMEOUT
+        )
+        if err:
+            return None, err, why
+        data = _extract_json(text)
+        days = data.get("days") if isinstance(data, dict) else None
+        found = []
+        wrong_language = False
+        if isinstance(days, list):
+            for day in days:
+                meals = day.get("meals") if isinstance(day, dict) else None
+                date = day.get("date") if isinstance(day, dict) else None
+                if not isinstance(meals, list):
+                    continue
+                for meal in meals:
+                    slot = meal.get("slot") if isinstance(meal, dict) else None
+                    if (date, slot) not in wanted or any(f[0] == date and f[1] == slot for f in found):
+                        continue
+                    recipe = _is_recipe(meal)
+                    if not recipe:
+                        continue
+                    if not _language_ok(recipe, locale):
+                        wrong_language = True
+                        continue
+                    found.append((date, slot, recipe))
+        if found:
+            return found, None, ""
+        return None, "upstream", "language" if wrong_language else "parse"
+
+    return _with_retry(attempt)
 
 
 def _handle_meal_plan(data):
@@ -764,24 +913,56 @@ def _handle_meal_plan(data):
     start = data.get("startDate")
     if not conditions or not conditions["ingredients"] or not _iso_date(start):
         return 400, {"error": "bad_request"}
-    prompt = _build_week_prompt(conditions, start, _pinned_keys(data.get("pinned")))
-    if not prompt:
-        return 200, {"text": '{"days":[]}', "provider": "zhipu", "usedMock": False}
-    text, err = _chat(
-        [
-            {"role": "system", "content": SYSTEM_RECIPE},
-            {"role": "user", "content": prompt},
-        ],
-        _text_models(),
-        max_tokens=8192,
-        temperature=0.7,
+    locale = conditions["locale"]
+    pinned = _pinned_keys(data.get("pinned"))
+    open_slots = [
+        (date, slot)
+        for date in _week_dates(start)
+        for slot in ("breakfast", "lunch", "dinner")
+        if "%s|%s" % (date, slot) not in pinned
+    ]
+    if not open_slots:
+        return 200, {"text": '{"days":[]}', "provider": "zhipu", "usedMock": False, "locale": locale}
+    chunks = [open_slots[i : i + PLAN_CHUNK] for i in range(0, len(open_slots), PLAN_CHUNK)]
+    with concurrent.futures.ThreadPoolExecutor(max_workers=min(PLAN_MAX_WORKERS, len(chunks))) as pool:
+        futures = [pool.submit(_plan_chunk, conditions, locale, chunk, i) for i, chunk in enumerate(chunks)]
+        results = [f.result() for f in futures]
+    print(
+        "meal_plan locale=%s ok=%d/%d failed=%s"
+        % (locale, sum(1 for _, err, _ in results if not err), len(results), [why for _, err, why in results if err])
     )
-    if err:
-        return (503 if err == "not_configured" else 502), {"error": err}
-    parsed = _extract_json(text)
-    if not isinstance(parsed, dict) or not isinstance(parsed.get("days"), list):
+    meals = {}
+    seen_titles = set()
+    first_err = "upstream"
+    for found, err, _ in results:
+        if err:
+            first_err = err
+            continue
+        for date, slot, recipe in found:
+            key = recipe["title"].strip().lower()
+            if key in seen_titles:
+                continue  # same dish twice in one week: leave the slot for the library
+            seen_titles.add(key)
+            meals[(date, slot)] = recipe
+    if not meals:
+        if first_err == "not_configured":
+            return 503, {"error": first_err}
         return 502, {"error": "upstream"}
-    return 200, {"text": json.dumps(parsed, ensure_ascii=False), "provider": "zhipu", "usedMock": False}
+    days = []
+    for date in _week_dates(start):
+        row = []
+        for slot in ("breakfast", "lunch", "dinner"):
+            recipe = meals.get((date, slot))
+            if recipe:
+                row.append(dict(recipe, slot=slot))
+        if row:
+            days.append({"date": date, "meals": row})
+    return 200, {
+        "text": json.dumps({"days": days}, ensure_ascii=False),
+        "provider": "zhipu",
+        "usedMock": False,
+        "locale": locale,
+    }
 
 
 def _handle_swap(data):
@@ -789,6 +970,7 @@ def _handle_swap(data):
     slot = data.get("slot")
     if not conditions or not conditions["ingredients"] or slot not in {"breakfast", "lunch", "dinner"}:
         return 400, {"error": "bad_request"}
+    locale = conditions["locale"]
     avoid = []
     raw = data.get("avoidTitles")
     if isinstance(raw, list):
@@ -797,23 +979,23 @@ def _handle_swap(data):
                 avoid.append(item.strip()[:80])
             if len(avoid) >= MAX_AVOID:
                 break
-    prompt = _build_swap_prompt(conditions, slot, avoid)
-    text, err = _chat(
-        [
-            {"role": "system", "content": SYSTEM_RECIPE},
-            {"role": "user", "content": prompt},
-        ],
-        _text_models(),
-        max_tokens=2048,
-        temperature=0.7,
-    )
+    prompt = _build_swap_prompt(conditions, slot, avoid, locale)
+
+    def attempt():
+        text, err, why = _ask(locale, prompt, SWAP_MAX_TOKENS, SWAP_TIMEOUT)
+        if err:
+            return None, err, why
+        parsed = _parse_recipes(text)
+        for recipe in parsed:
+            if _language_ok(recipe, locale) and recipe["title"].strip().lower() not in {a.lower() for a in avoid}:
+                return recipe, None, ""
+        return None, "upstream", "language" if parsed else "parse"
+
+    recipe, err, why = _with_retry(attempt)
+    print("swap locale=%s ok=%s reason=%s" % (locale, not err, why))
     if err:
-        return (503 if err == "not_configured" else 502), {"error": err}
-    parsed = _extract_json(text)
-    recipe = _is_recipe(parsed) if isinstance(parsed, dict) else None
-    if not recipe:
-        return 502, {"error": "upstream"}
-    return 200, {"recipe": recipe, "provider": "zhipu", "usedMock": False}
+        return (503 if err == "not_configured" else 502), {"error": "not_configured" if err == "not_configured" else "upstream"}
+    return 200, {"recipe": recipe, "provider": "zhipu", "usedMock": False, "locale": locale}
 
 
 def _parse_image(data):

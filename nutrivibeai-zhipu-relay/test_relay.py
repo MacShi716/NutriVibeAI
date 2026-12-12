@@ -362,5 +362,392 @@ class JsonRepairTests(unittest.TestCase):
         self.assertEqual(index._parse_recipes('{"recipes":[{"title":"x"'), [])
 
 
+SAMPLE = {
+    "ko": {"ing": "소고기, 청경채, 밥, 국수", "title": "소고기볶음", "name": "소고기", "step": "소고기를 볶습니다.", "desc": "간단한 가정식입니다."},
+    "zh": {"ing": "牛肉, 青菜, 米饭, 面条", "title": "牛肉炒青菜", "name": "牛肉", "step": "把牛肉炒熟。", "desc": "简单的家常菜。"},
+    "en": {"ing": "beef, bok choy, rice, noodles", "title": "Beef stir-fry", "name": "beef", "step": "Stir-fry the beef.", "desc": "A simple home dish."},
+}
+
+
+def _meal(locale, n, slot=None):
+    sample = SAMPLE[locale]
+    meal = {
+        "title": "%s %d" % (sample["title"], n),
+        "description": sample["desc"],
+        "ingredients": [{"name": sample["name"], "amount": "200g"}],
+        "steps": [sample["step"]],
+        "cookMinutes": 15,
+        "servings": 2,
+        "nutrition": {"calories": 400, "protein": 30, "carbs": 20, "fat": 15},
+    }
+    if slot:
+        meal["slot"] = slot
+    return meal
+
+
+ALL_NAMES = {
+    "ko": {"아침": "breakfast", "점심": "lunch", "저녁": "dinner"},
+    "zh": {"早餐": "breakfast", "午餐": "lunch", "晚餐": "dinner"},
+    "en": {"breakfast": "breakfast", "lunch": "lunch", "dinner": "dinner"},
+}
+
+
+def _requested(prompt, locale):
+    """(date, slot) pairs listed at the end of a weekly prompt."""
+    import re as _re
+
+    pairs = []
+    for line in prompt.splitlines():
+        m = _re.match(r"^- (\d{4}-\d{2}-\d{2}) (\S+)", line)
+        if m and m.group(2) in ALL_NAMES[locale]:
+            pairs.append((m.group(1), ALL_NAMES[locale][m.group(2)]))
+    return pairs
+
+
+class PlanSwapBase(unittest.TestCase):
+    START = "2026-12-14"
+
+    def setUp(self):
+        index._hits.clear()
+        self.environ = mock.patch.dict("os.environ", {"ZHIPU_API_KEY": "dummy-key"}, clear=False)
+        self.environ.start()
+        self.sleep = mock.patch("index.time.sleep")
+        self.sleep.start()
+
+    def tearDown(self):
+        self.sleep.stop()
+        self.environ.stop()
+        index._hits.clear()
+
+    def plan_body(self, locale, **extra):
+        body = {
+            "task": "meal_plan",
+            "startDate": self.START,
+            "locale": locale,
+            "conditions": {"ingredients": SAMPLE[locale]["ing"], "servings": 2, "cookMinutes": 20, "locale": locale},
+            "pinned": [],
+        }
+        body.update(extra)
+        return body
+
+    def swap_body(self, locale, **extra):
+        body = {
+            "task": "swap",
+            "slot": "lunch",
+            "avoidTitles": [],
+            "locale": locale,
+            "conditions": {"ingredients": SAMPLE[locale]["ing"], "servings": 2, "cookMinutes": 20, "locale": locale},
+        }
+        body.update(extra)
+        return body
+
+    def run_chat(self, body, responder):
+        calls = []
+        lock = __import__("threading").Lock()
+
+        def fake_chat(messages, models, max_tokens, temperature, **kwargs):
+            with lock:
+                calls.append({"messages": messages, "max_tokens": max_tokens, "kwargs": kwargs})
+                n = len(calls) - 1
+            return responder(n, messages[1]["content"], messages[0]["content"])
+
+        with mock.patch.object(index, "_chat", side_effect=fake_chat):
+            status, _, data = call(event(body=body))
+        return status, data, calls
+
+
+class MealPlanLocaleTests(PlanSwapBase):
+    def respond_ok(self, locale, counter=None):
+        def responder(n, prompt, system):
+            days = {}
+            for i, (date, slot) in enumerate(_requested(prompt, locale)):
+                days.setdefault(date, []).append(_meal(locale, hash((date, slot)) % 100000, slot))
+            text = json.dumps({"days": [{"date": d, "meals": m} for d, m in days.items()]}, ensure_ascii=False)
+            return text, None
+
+        return responder
+
+    def test_each_locale_fans_out_one_call_per_day_and_covers_the_week(self):
+        for locale in ("ko", "zh", "en"):
+            with self.subTest(locale=locale):
+                index._hits.clear()
+                status, data, calls = self.run_chat(self.plan_body(locale), self.respond_ok(locale))
+                self.assertEqual(status, 200)
+                self.assertEqual(data["locale"], locale)
+                self.assertEqual(data["provider"], "zhipu")
+                self.assertFalse(data["usedMock"])
+                self.assertEqual(len(calls), 7)
+                asked = []
+                for c in calls:
+                    self.assertLessEqual(c["max_tokens"], index.PLAN_MAX_TOKENS)
+                    self.assertEqual(c["kwargs"].get("timeout"), index.PLAN_TIMEOUT)
+                    self.assertFalse(c["kwargs"].get("retry_on_timeout"))
+                    pairs = _requested(c["messages"][1]["content"], locale)
+                    self.assertLessEqual(len(pairs), index.PLAN_CHUNK)
+                    asked.extend(pairs)
+                self.assertEqual(len(asked), 21)
+                self.assertEqual(len(set(asked)), 21)
+                plan = json.loads(data["text"])
+                self.assertEqual(len(plan["days"]), 7)
+                self.assertEqual([d["date"] for d in plan["days"]], index._week_dates(self.START))
+                titles = []
+                for day in plan["days"]:
+                    self.assertEqual([m["slot"] for m in day["meals"]], ["breakfast", "lunch", "dinner"])
+                    for m in day["meals"]:
+                        for key in ("title", "description", "ingredients", "steps", "cookMinutes", "servings", "nutrition"):
+                            self.assertIn(key, m)
+                        titles.append(m["title"])
+                self.assertEqual(len(set(titles)), 21)
+
+    def test_prompts_and_system_use_the_requested_language(self):
+        expect = {
+            "ko": ("합쇼체", "높임말", "아침", "보유 식재료"),
+            "zh": ("简体中文", "简体中文", "早餐", "手头食材"),
+            "en": ("English", "English", "breakfast", "Ingredients on hand"),
+        }
+        for locale, (rule_word, system_word, slot_word, have_word) in expect.items():
+            with self.subTest(locale=locale):
+                index._hits.clear()
+                _, _, calls = self.run_chat(self.plan_body(locale), self.respond_ok(locale))
+                prompt = calls[0]["messages"][1]["content"]
+                system = calls[0]["messages"][0]["content"]
+                self.assertIn(rule_word, prompt)
+                self.assertIn(system_word, system)
+                self.assertIn(slot_word, prompt)
+                self.assertIn(have_word, prompt)
+                self.assertIn(SAMPLE[locale]["ing"], prompt)
+                self.assertIn("20", prompt)
+                if locale != "ko":
+                    self.assertIsNone(index._HANGUL.search(prompt))
+                    self.assertIsNone(index._HANGUL.search(system))
+                if locale == "en":
+                    self.assertIsNone(index._HAN.search(prompt))
+                # every chunk gets a different style hint and its own meals
+                self.assertEqual(len({c["messages"][1]["content"] for c in calls}), 7)
+
+    def test_default_and_unknown_locale_are_korean(self):
+        for top in (None, "fr"):
+            index._hits.clear()
+            body = self.plan_body("ko")
+            body["conditions"].pop("locale")
+            body.pop("locale")
+            if top:
+                body["locale"] = top
+            status, data, calls = self.run_chat(body, self.respond_ok("ko"))
+            self.assertEqual(status, 200)
+            self.assertEqual(data["locale"], "ko")
+            self.assertIn("높임말", calls[0]["messages"][0]["content"])
+
+    def test_pinned_slots_are_not_requested(self):
+        pinned = [{"date": self.START, "slot": "breakfast"}, {"date": self.START, "slot": "lunch"}]
+        status, data, calls = self.run_chat(self.plan_body("zh", pinned=pinned), self.respond_ok("zh"))
+        self.assertEqual(status, 200)
+        asked = [p for c in calls for p in _requested(c["messages"][1]["content"], "zh")]
+        self.assertEqual(len(asked), 19)
+        self.assertNotIn((self.START, "breakfast"), asked)
+        self.assertNotIn((self.START, "lunch"), asked)
+        self.assertEqual(len(calls), 7)  # ceil(19 / 3)
+        first_day = json.loads(data["text"])["days"][0]
+        self.assertEqual([m["slot"] for m in first_day["meals"]], ["dinner"])
+
+    def test_everything_pinned_needs_no_model_call(self):
+        pinned = [{"date": d, "slot": s} for d in index._week_dates(self.START) for s in ("breakfast", "lunch", "dinner")]
+        status, data, calls = self.run_chat(self.plan_body("zh", pinned=pinned[:21]), self.respond_ok("zh"))
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(data["text"]), {"days": []})
+        self.assertEqual(calls, [])
+
+    def test_wrong_language_meals_are_dropped(self):
+        for locale, other in (("zh", "ko"), ("en", "ko"), ("en", "zh"), ("ko", "zh")):
+            with self.subTest(locale=locale, other=other):
+                index._hits.clear()
+
+                def responder(n, prompt, system, other=other, locale=locale):
+                    days = {}
+                    for date, slot in _requested(prompt, locale):
+                        days.setdefault(date, []).append(_meal(other, n, slot))
+                    return json.dumps({"days": [{"date": d, "meals": m} for d, m in days.items()]}, ensure_ascii=False), None
+
+                status, data, _ = self.run_chat(self.plan_body(locale), responder)
+                self.assertEqual((status, data), (502, {"error": "upstream"}))
+
+    def test_partial_failure_returns_the_days_that_worked(self):
+        ok = self.respond_ok("zh")
+
+        def responder(n, prompt, system):
+            pairs = _requested(prompt, "zh")
+            if pairs[0][0] in index._week_dates(self.START)[2:5]:
+                return None, "upstream"
+            return ok(n, prompt, system)
+
+        status, data, _ = self.run_chat(self.plan_body("zh"), responder)
+        self.assertEqual(status, 200)
+        dates = [d["date"] for d in json.loads(data["text"])["days"]]
+        self.assertEqual(dates, index._week_dates(self.START)[:2] + index._week_dates(self.START)[5:])
+
+    def test_duplicate_titles_across_days_keep_only_the_first(self):
+        def responder(n, prompt, system):
+            days = {}
+            for date, slot in _requested(prompt, "zh"):
+                days.setdefault(date, []).append(_meal("zh", 1, slot))  # same title everywhere
+            return json.dumps({"days": [{"date": d, "meals": m} for d, m in days.items()]}, ensure_ascii=False), None
+
+        status, data, _ = self.run_chat(self.plan_body("zh"), responder)
+        self.assertEqual(status, 200)
+        meals = [m for d in json.loads(data["text"])["days"] for m in d["meals"]]
+        self.assertEqual(len(meals), 1)
+
+    def test_meals_for_unrequested_slots_are_ignored(self):
+        def responder(n, prompt, system):
+            return json.dumps({"days": [{"date": "2030-01-01", "meals": [_meal("zh", n, "lunch")]}]}, ensure_ascii=False), None
+
+        status, _, _ = self.run_chat(self.plan_body("zh"), responder)
+        self.assertEqual(status, 502)
+
+    def test_429_is_retried_once_after_a_pause(self):
+        ok = self.respond_ok("zh")
+        state = {"first": True}
+
+        def responder(n, prompt, system):
+            pairs = _requested(prompt, "zh")
+            if pairs[0][0] == self.START and state["first"]:
+                state["first"] = False
+                index._detail.value = "http_429"
+                return None, "upstream"
+            return ok(n, prompt, system)
+
+        status, data, calls = self.run_chat(self.plan_body("zh"), responder)
+        self.assertEqual(status, 200)
+        self.assertEqual(len(calls), 8)
+        self.assertEqual(len(json.loads(data["text"])["days"]), 7)
+        index.time.sleep.assert_called_with(1.5)
+
+    def test_timeouts_are_not_retried(self):
+        ok = self.respond_ok("zh")
+        state = {"first": True}
+
+        def responder(n, prompt, system):
+            pairs = _requested(prompt, "zh")
+            if pairs[0][0] == self.START and state["first"]:
+                state["first"] = False
+                index._detail.value = "timeout"
+                return None, "upstream"
+            return ok(n, prompt, system)
+
+        status, data, calls = self.run_chat(self.plan_body("zh"), responder)
+        self.assertEqual(status, 200)
+        self.assertEqual(len(calls), 7)
+        self.assertEqual(len(json.loads(data["text"])["days"]), 6)
+
+    def test_extra_closing_brace_in_a_day_is_repaired(self):
+        def responder(n, prompt, system):
+            days = {}
+            for date, slot in _requested(prompt, "zh"):
+                days.setdefault(date, []).append(_meal("zh", hash((date, slot)) % 100000, slot))
+            text = json.dumps({"days": [{"date": d, "meals": m} for d, m in days.items()]}, ensure_ascii=False)
+            return text.replace('"fat": 15}}', '"fat": 15}}}', 1), None
+
+        status, data, _ = self.run_chat(self.plan_body("zh"), responder)
+        self.assertEqual(status, 200)
+        self.assertEqual(len(json.loads(data["text"])["days"]), 7)
+
+    def test_validation_errors_and_missing_key(self):
+        body = self.plan_body("zh", startDate="not-a-date")
+        self.assertEqual(self.run_chat(body, lambda *a: (None, "upstream"))[0], 400)
+        body = self.plan_body("zh")
+        body["conditions"]["ingredients"] = ""
+        self.assertEqual(self.run_chat(body, lambda *a: (None, "upstream"))[0], 400)
+        status, data, _ = self.run_chat(self.plan_body("zh"), lambda *a: (None, "not_configured"))
+        self.assertEqual((status, data), (503, {"error": "not_configured"}))
+        self.assertNotIn("dummy-key", json.dumps(data))
+
+
+class SwapLocaleTests(PlanSwapBase):
+    def responder_ok(self, locale, n=1):
+        return lambda i, prompt, system: (json.dumps(_meal(locale, n), ensure_ascii=False), None)
+
+    def test_each_locale_prompt_result_and_single_call(self):
+        expect = {"ko": ("점심", "합쇼체"), "zh": ("午餐", "简体中文"), "en": ("lunch", "English")}
+        for locale, (slot_word, rule_word) in expect.items():
+            with self.subTest(locale=locale):
+                index._hits.clear()
+                status, data, calls = self.run_chat(self.swap_body(locale), self.responder_ok(locale))
+                self.assertEqual(status, 200)
+                self.assertEqual(len(calls), 1)
+                self.assertEqual(data["locale"], locale)
+                self.assertEqual(data["provider"], "zhipu")
+                self.assertEqual(data["recipe"]["title"], "%s 1" % SAMPLE[locale]["title"])
+                prompt, system = calls[0]["messages"][1]["content"], calls[0]["messages"][0]["content"]
+                self.assertIn(slot_word, prompt)
+                self.assertIn(SAMPLE[locale]["ing"], prompt)
+                self.assertIn(rule_word, prompt + system)
+                self.assertLessEqual(calls[0]["max_tokens"], index.SWAP_MAX_TOKENS)
+                self.assertEqual(calls[0]["kwargs"].get("timeout"), index.SWAP_TIMEOUT)
+                if locale != "ko":
+                    self.assertIsNone(index._HANGUL.search(prompt))
+
+    def test_avoid_titles_and_goals_are_in_the_prompt(self):
+        body = self.swap_body("zh", avoidTitles=["牛肉炒青菜", "麻婆豆腐"])
+        body["conditions"].update({"goalCalories": 2000, "goalProtein": 100})
+        _, _, calls = self.run_chat(body, self.responder_ok("zh"))
+        prompt = calls[0]["messages"][1]["content"]
+        self.assertIn("牛肉炒青菜, 麻婆豆腐", prompt)
+        self.assertIn("700", prompt)  # lunch share 0.35 of 2000 kcal
+        self.assertIn("35g", prompt)
+
+    def test_a_dish_from_the_avoid_list_is_rejected_and_retried(self):
+        replies = [(json.dumps(_meal("zh", 1), ensure_ascii=False), None), (json.dumps(_meal("zh", 2), ensure_ascii=False), None)]
+        body = self.swap_body("zh", avoidTitles=["牛肉炒青菜 1"])
+        status, data, calls = self.run_chat(body, lambda n, p, s: replies[n])
+        self.assertEqual(status, 200)
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(data["recipe"]["title"], "牛肉炒青菜 2")
+
+    def test_wrong_language_is_rejected(self):
+        for locale, other in (("zh", "ko"), ("en", "ko"), ("en", "zh"), ("ko", "zh")):
+            with self.subTest(locale=locale, other=other):
+                index._hits.clear()
+                status, data, calls = self.run_chat(self.swap_body(locale), self.responder_ok(other))
+                self.assertEqual((status, data), (502, {"error": "upstream"}))
+                self.assertEqual(len(calls), 2)  # one retry for a wrong-language answer
+
+    def test_unparseable_answer_is_retried_then_succeeds(self):
+        replies = [("no json here", None), (json.dumps(_meal("en", 3)), None)]
+        status, data, calls = self.run_chat(self.swap_body("en"), lambda n, p, s: replies[n])
+        self.assertEqual(status, 200)
+        self.assertEqual(len(calls), 2)
+
+    def test_extra_closing_brace_is_repaired_without_retry(self):
+        text = json.dumps(_meal("zh", 4), ensure_ascii=False) + "}"
+        status, data, calls = self.run_chat(self.swap_body("zh"), lambda n, p, s: (text, None))
+        self.assertEqual(status, 200)
+        self.assertEqual(len(calls), 1)
+
+    def test_recipes_wrapper_is_accepted(self):
+        text = json.dumps({"recipes": [_meal("zh", 5)]}, ensure_ascii=False)
+        status, data, _ = self.run_chat(self.swap_body("zh"), lambda n, p, s: (text, None))
+        self.assertEqual((status, data["recipe"]["title"]), (200, "牛肉炒青菜 5"))
+
+    def test_upstream_error_timeout_and_missing_key(self):
+        status, data, calls = self.run_chat(self.swap_body("zh"), lambda *a: (None, "upstream"))
+        self.assertEqual((status, data, len(calls)), (502, {"error": "upstream"}, 1))
+        status, data, _ = self.run_chat(self.swap_body("zh"), lambda *a: (None, "not_configured"))
+        self.assertEqual((status, data), (503, {"error": "not_configured"}))
+
+    def test_bad_slot_and_empty_ingredients(self):
+        self.assertEqual(self.run_chat(self.swap_body("zh", slot="brunch"), self.responder_ok("zh"))[0], 400)
+        body = self.swap_body("zh")
+        body["conditions"]["ingredients"] = ""
+        self.assertEqual(self.run_chat(body, self.responder_ok("zh"))[0], 400)
+
+    def test_default_locale_is_korean(self):
+        body = self.swap_body("ko")
+        body.pop("locale")
+        body["conditions"].pop("locale")
+        status, data, calls = self.run_chat(body, self.responder_ok("ko"))
+        self.assertEqual((status, data["locale"]), (200, "ko"))
+        self.assertIn("높임말", calls[0]["messages"][0]["content"])
+
+
 if __name__ == "__main__":
     unittest.main()

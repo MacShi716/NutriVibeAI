@@ -13,6 +13,20 @@ function recipeText(r: Recipe): string {
   ].join("\n");
 }
 
+/** True when the text contains Hangul. */
+export function hasHangul(text: string): boolean {
+  return HANGUL.test(text);
+}
+
+/**
+ * The relay writes weekly plans and swapped dishes in the UI language. A relay that still
+ * answers in Korean (older deployment) must not put Korean on a zh/en screen: the caller
+ * then uses the built-in library for that locale instead.
+ */
+export function isWrongLanguageForUi(text: string, locale: Locale): boolean {
+  return locale !== "ko" && HANGUL.test(text);
+}
+
 /** True when any recipe text is written in Korean (Hangul). */
 export function hasKoreanText(recipes: readonly Recipe[]): boolean {
   return recipes.some((r) => HANGUL.test(recipeText(r)));
