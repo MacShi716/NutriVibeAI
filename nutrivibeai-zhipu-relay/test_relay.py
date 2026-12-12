@@ -413,8 +413,12 @@ class PlanSwapBase(unittest.TestCase):
         self.environ.start()
         self.sleep = mock.patch("index.time.sleep")
         self.sleep.start()
+        # Tests wait for every candidate so call counts do not leak into the next test.
+        self.release = mock.patch("index._release_pool", side_effect=lambda pool: pool.shutdown(wait=True))
+        self.release.start()
 
     def tearDown(self):
+        self.release.stop()
         self.sleep.stop()
         self.environ.stop()
         index._hits.clear()
@@ -788,14 +792,14 @@ class SwapLocaleTests(PlanSwapBase):
     def responder_ok(self, locale, n=1):
         return lambda i, prompt, system: (json.dumps(_meal(locale, n), ensure_ascii=False), None)
 
-    def test_each_locale_prompt_result_and_single_call(self):
+    def test_each_locale_prompt_result_and_parallel_candidates(self):
         expect = {"ko": ("점심", "합쇼체"), "zh": ("午餐", "简体中文"), "en": ("lunch", "English")}
         for locale, (slot_word, rule_word) in expect.items():
             with self.subTest(locale=locale):
                 index._hits.clear()
                 status, data, calls = self.run_chat(self.swap_body(locale), self.responder_ok(locale))
                 self.assertEqual(status, 200)
-                self.assertEqual(len(calls), 1)
+                self.assertEqual(len(calls), index.SWAP_CANDIDATES)
                 self.assertEqual(data["locale"], locale)
                 self.assertEqual(data["provider"], "zhipu")
                 self.assertEqual(data["recipe"]["title"], "%s 1" % SAMPLE[locale]["title"])
@@ -817,41 +821,33 @@ class SwapLocaleTests(PlanSwapBase):
         self.assertIn("700", prompt)  # lunch share 0.35 of 2000 kcal
         self.assertIn("35g", prompt)
 
-    def test_a_dish_from_the_avoid_list_is_rejected_and_retried(self):
-        replies = [(json.dumps(_meal("zh", 1), ensure_ascii=False), None), (json.dumps(_meal("zh", 2), ensure_ascii=False), None)]
-        body = self.swap_body("zh", avoidTitles=["牛肉炒青菜 1"])
-        status, data, calls = self.run_chat(body, lambda n, p, s: replies[n])
-        self.assertEqual(status, 200)
-        self.assertEqual(len(calls), 2)
-        self.assertEqual(data["recipe"]["title"], "牛肉炒青菜 2")
-
     def test_wrong_language_is_rejected(self):
         for locale, other in (("zh", "ko"), ("en", "ko"), ("en", "zh"), ("ko", "zh")):
             with self.subTest(locale=locale, other=other):
                 index._hits.clear()
                 status, data, calls = self.run_chat(self.swap_body(locale), self.responder_ok(other))
                 self.assertEqual((status, data), (502, {"error": "upstream"}))
-                self.assertEqual(len(calls), 2)  # one retry for a wrong-language answer
+                self.assertEqual(len(calls), index.SWAP_CANDIDATES + 1)  # one more round of one call
 
     def test_repeating_an_avoided_title_is_logged_as_repeat_and_retried(self):
         body = self.swap_body("zh", avoidTitles=["牛肉炒青菜 1"])
         with mock.patch("builtins.print") as printed:
             status, _, calls = self.run_chat(body, self.responder_ok("zh"))
         self.assertEqual(status, 502)
-        self.assertEqual(len(calls), 2)
+        self.assertEqual(len(calls), index.SWAP_CANDIDATES + 1)
         self.assertIn("reason=repeat", " ".join(str(c.args[0]) for c in printed.call_args_list))
 
     def test_unparseable_answer_is_retried_then_succeeds(self):
-        replies = [("no json here", None), (json.dumps(_meal("en", 3)), None)]
-        status, data, calls = self.run_chat(self.swap_body("en"), lambda n, p, s: replies[n])
+        replies = ["no json here", "no json here", json.dumps(_meal("en", 3))]
+        status, data, calls = self.run_chat(self.swap_body("en"), lambda n, p, s: (replies[n], None))
         self.assertEqual(status, 200)
-        self.assertEqual(len(calls), 2)
+        self.assertEqual(len(calls), 3)
 
     def test_extra_closing_brace_is_repaired_without_retry(self):
         text = json.dumps(_meal("zh", 4), ensure_ascii=False) + "}"
         status, data, calls = self.run_chat(self.swap_body("zh"), lambda n, p, s: (text, None))
         self.assertEqual(status, 200)
-        self.assertEqual(len(calls), 1)
+        self.assertEqual(len(calls), index.SWAP_CANDIDATES)
 
     def test_recipes_wrapper_is_accepted(self):
         text = json.dumps({"recipes": [_meal("zh", 5)]}, ensure_ascii=False)
@@ -860,7 +856,7 @@ class SwapLocaleTests(PlanSwapBase):
 
     def test_upstream_error_timeout_and_missing_key(self):
         status, data, calls = self.run_chat(self.swap_body("zh"), lambda *a: (None, "upstream"))
-        self.assertEqual((status, data, len(calls)), (502, {"error": "upstream"}, 1))
+        self.assertEqual((status, data, len(calls)), (502, {"error": "upstream"}, index.SWAP_CANDIDATES))
         status, data, _ = self.run_chat(self.swap_body("zh"), lambda *a: (None, "not_configured"))
         self.assertEqual((status, data), (503, {"error": "not_configured"}))
 
@@ -882,67 +878,77 @@ class SwapLocaleTests(PlanSwapBase):
 class SwapCandidateTests(PlanSwapBase):
     responder_ok = SwapLocaleTests.responder_ok
 
-    def test_first_candidate_repeats_second_wins_in_one_call(self):
+    def by_variant(self, locale, plain, alt):
+        def responder(n, prompt, system):
+            return (json.dumps(_meal(locale, alt if ALT_MARK[locale] in prompt else plain), ensure_ascii=False), None)
+        return responder
+
+    def test_one_candidate_repeats_the_other_wins_in_the_first_round(self):
         for locale in ("ko", "zh", "en"):
             with self.subTest(locale=locale):
                 index._hits.clear()
-                text = json.dumps({"recipes": [_meal(locale, 1), _meal(locale, 2)]}, ensure_ascii=False)
                 body = self.swap_body(locale, avoidTitles=["%s 1" % SAMPLE[locale]["title"]])
                 with mock.patch("builtins.print") as printed:
-                    status, data, calls = self.run_chat(body, lambda n, p, s: (text, None))
+                    status, data, calls = self.run_chat(body, self.by_variant(locale, 1, 2))
                 self.assertEqual(status, 200)
-                self.assertEqual(len(calls), 1)
+                self.assertEqual(len(calls), index.SWAP_CANDIDATES)  # no second round
                 self.assertEqual(data["recipe"]["title"], "%s 2" % SAMPLE[locale]["title"])
                 self.assertIn("ok=True", " ".join(str(c.args[0]) for c in printed.call_args_list))
 
+    def test_candidates_run_in_parallel_and_the_second_asks_for_a_less_obvious_dish(self):
+        _, _, calls = self.run_chat(self.swap_body("ko"), self.responder_ok("ko"))
+        prompts = [c["messages"][1]["content"] for c in calls]
+        self.assertEqual(len(prompts), index.SWAP_CANDIDATES)
+        self.assertEqual(sum(ALT_MARK["ko"] in p for p in prompts), index.SWAP_CANDIDATES - 1)
+
     def test_avoid_match_ignores_spaces_and_case(self):
-        text = json.dumps({"recipes": [_meal("en", 1), _meal("en", 2)]})
         body = self.swap_body("en", avoidTitles=[("%s1" % SAMPLE["en"]["title"]).upper().replace(" ", "")])
-        status, data, calls = self.run_chat(body, lambda n, p, s: (text, None))
-        self.assertEqual((status, len(calls)), (200, 1))
+        status, data, calls = self.run_chat(body, self.by_variant("en", 1, 2))
+        self.assertEqual((status, len(calls)), (200, 2))
         self.assertEqual(data["recipe"]["title"], "%s 2" % SAMPLE["en"]["title"])
 
-    def test_retry_adds_repeated_titles_to_the_avoid_list(self):
-        replies = [json.dumps({"recipes": [_meal("ko", 1)]}, ensure_ascii=False), json.dumps({"recipes": [_meal("ko", 3)]}, ensure_ascii=False)]
+    def test_retry_round_adds_repeated_titles_to_the_avoid_list(self):
+        replies = [1, 1, 3]
         body = self.swap_body("ko", avoidTitles=["%s 1" % SAMPLE["ko"]["title"]])
-        status, data, calls = self.run_chat(body, lambda n, p, s: (replies[n], None))
-        self.assertEqual((status, len(calls)), (200, 2))
+        status, data, calls = self.run_chat(body, lambda n, p, s: (json.dumps(_meal("ko", replies[n]), ensure_ascii=False), None))
+        self.assertEqual((status, len(calls)), (200, 3))
         self.assertEqual(data["recipe"]["title"], "%s 3" % SAMPLE["ko"]["title"])
 
-    def test_prompt_asks_for_two_distinct_dishes_and_strong_avoid(self):
+    def test_prompt_has_strong_avoid_and_no_wrong_script(self):
         body = self.swap_body("ko", avoidTitles=["계란밥", "소고기 장조림"])
         _, _, calls = self.run_chat(body, self.responder_ok("ko"))
         prompt = calls[0]["messages"][1]["content"]
-        self.assertIn("2개", prompt)
         self.assertIn("절대 다시 쓰지", prompt)
         self.assertIn("조리법", prompt)
         self.assertIn("계란밥, 소고기 장조림", prompt)
-        self.assertIn('{"recipes":[', prompt)
         self.assertIsNone(index._HAN.search(prompt))
         for locale in ("zh", "en"):
             _, _, calls = self.run_chat(self.swap_body(locale, avoidTitles=["x"]), self.responder_ok(locale))
-            self.assertIsNone(index._HANGUL.search(calls[0]["messages"][1]["content"]))
+            for c in calls:
+                self.assertIsNone(index._HANGUL.search(c["messages"][1]["content"]))
 
     def test_swap_time_budget_stays_inside_the_app_timeout(self):
         self.assertLess(index.SWAP_DEADLINE_S, 60)
-        self.assertLessEqual(index.SWAP_TIMEOUT, index.SWAP_DEADLINE_S)
-        self.assertLessEqual(index.SWAP_TIMEOUT * index.SWAP_MAX_ATTEMPTS, 60)
-        self.assertLessEqual(index.SWAP_MAX_ATTEMPTS, 2)
+        self.assertLessEqual(index.SWAP_TIMEOUT + 2, index.SWAP_DEADLINE_S)
+        self.assertLessEqual(index.SWAP_MAX_ROUNDS, 2)
         self.assertGreaterEqual(index.SWAP_CANDIDATES, 2)
 
-    def test_no_second_call_after_the_deadline(self):
-        clock = iter([0.0, 0.0, 40.0, 40.0, 40.0])
-        with mock.patch("index.time.monotonic", side_effect=lambda: next(clock, 40.0)):
+    def test_no_second_round_after_the_deadline(self):
+        clock = iter([0.0, 0.0])
+        with mock.patch("index.time.monotonic", side_effect=lambda: next(clock, 45.0)):
             status, data, calls = self.run_chat(self.swap_body("zh", avoidTitles=["牛肉炒青菜 1"]), self.responder_ok("zh"))
-        self.assertEqual((status, len(calls)), (502, 1))
+        self.assertEqual((status, len(calls)), (502, index.SWAP_CANDIDATES))
 
-    def test_second_call_timeout_is_cut_to_the_remaining_budget(self):
-        clock = iter([0.0, 0.0, 30.0, 30.0])
+    def test_second_round_timeout_is_cut_to_the_remaining_budget(self):
+        clock = iter([0.0, 0.0])
         with mock.patch("index.time.monotonic", side_effect=lambda: next(clock, 30.0)):
             _, _, calls = self.run_chat(self.swap_body("zh", avoidTitles=["牛肉炒青菜 1"]), self.responder_ok("zh"))
-        self.assertEqual(len(calls), 2)
+        self.assertEqual(len(calls), index.SWAP_CANDIDATES + 1)
         self.assertEqual(calls[0]["kwargs"].get("timeout"), index.SWAP_TIMEOUT)
-        self.assertLessEqual(calls[1]["kwargs"].get("timeout"), index.SWAP_DEADLINE_S - 30)
+        self.assertLessEqual(calls[-1]["kwargs"].get("timeout"), index.SWAP_DEADLINE_S - 30)
+
+
+ALT_MARK = {"ko": "덜 뻔한", "zh": "不那么常见", "en": "less obvious"}
 
 
 if __name__ == "__main__":

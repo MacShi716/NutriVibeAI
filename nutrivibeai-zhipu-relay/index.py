@@ -60,14 +60,15 @@ PLAN_TIMEOUT = 45
 # Hard stop for the whole weekly plan so the function (120 s limit) always answers in time.
 PLAN_DEADLINE_S = 95
 PLAN_MAX_TOKENS = 1300
-# A swap asks for SWAP_CANDIDATES different dishes in one call, so a repeated dish needs no retry.
-# Whole swap must answer inside the app's 60 s request timeout: per call 26 s, hard stop at 48 s.
+# A swap sends SWAP_CANDIDATES short one-dish calls at once (the second asks for a less obvious dish) and
+# answers with the first good one, so a repeated dish rarely needs another round. Two dishes in one call
+# was too slow in Korean (over 26 s). The whole swap must answer inside the app's 60 s request timeout.
 SWAP_CANDIDATES = 2
-SWAP_TIMEOUT = 26
-SWAP_DEADLINE_S = 48
-SWAP_MAX_ATTEMPTS = 2
+SWAP_TIMEOUT = 38
+SWAP_DEADLINE_S = 50
+SWAP_MAX_ROUNDS = 2
 SWAP_MIN_CALL_S = 10
-SWAP_MAX_TOKENS = 1700
+SWAP_MAX_TOKENS = 1100
 RETRY_BUDGET_S = 40
 # Slots left empty by the first wave (same dish picked twice, a failed call) get one more round of
 # calls that know which dishes are taken, only while enough of the time budget remains.
@@ -754,9 +755,9 @@ _PLAN_TEXT = {
         ],
         "schema": '{"days":[{"date":"YYYY-MM-DD","meals":[{"slot":"breakfast","title":"요리명","description":"한 줄 설명","ingredients":[{"name":"재료","amount":"200g"}],"steps":["조리 1","조리 2"],"cookMinutes":20,"servings":2,"nutrition":{"calories":0,"protein":0,"carbs":0,"fat":0}}]}]}',
         "slots": "요청한 끼니:",
-        "swap_intro": "서로 다른 가정식 레시피 2개를 recipes 배열을 가진 JSON 객체로만 출력하십시오.",
+        "swap_intro": "가정식 레시피 하나를 JSON 객체로만 출력하십시오.",
         "swap_avoid": "- 다음 요리는 이미 식단에 있습니다. 목록의 요리명은 절대 다시 쓰지 말고, 요리명과 조리법(볶음, 찜, 국, 구이 등)이 모두 완전히 다른 요리를 고르십시오: {}",
-        "swap_two": "- recipes 배열에는 요리 2개를 넣으십시오. 두 요리도 서로 요리명과 조리법이 달라야 합니다.",
+        "swap_alt": "- 가장 먼저 떠오르는 흔한 요리 대신 덜 뻔한 다른 요리를 고르십시오.",
         "swap_slot": "- 끼니: {}",
         "swap_target": "- 이 끼니 목표 열량 약 {} kcal",
         "swap_pro": "- 이 끼니 단백질 약 {}g",
@@ -781,9 +782,9 @@ _PLAN_TEXT = {
         ],
         "schema": '{"days":[{"date":"YYYY-MM-DD","meals":[{"slot":"breakfast","title":"菜名","description":"一句话简介","ingredients":[{"name":"食材名","amount":"200g"}],"steps":["步骤 1","步骤 2"],"cookMinutes":20,"servings":2,"nutrition":{"calories":0,"protein":0,"carbs":0,"fat":0}}]}]}',
         "slots": "需要安排的餐次（slot 必须用 breakfast、lunch、dinner）：",
-        "swap_intro": "请给出 2 道不同的家常菜，只输出一个带 recipes 数组的 JSON 对象。",
+        "swap_intro": "请给出 1 道家常菜，只输出一个 JSON 对象。",
         "swap_avoid": "- 以下菜已经在菜单里：绝对不要再用列表里的任何菜名，菜名和做法（炒、蒸、炖、煮、烤等）都要和它们完全不同：{}",
-        "swap_two": "- recipes 数组里放 2 道菜，这两道菜的菜名和做法也要互不相同。",
+        "swap_alt": "- 别选最先想到的常见菜，换一道不那么常见的菜。",
         "swap_slot": "- 餐次：{}",
         "swap_target": "- 这一餐目标热量约 {} kcal",
         "swap_pro": "- 这一餐蛋白质约 {}g",
@@ -808,9 +809,9 @@ _PLAN_TEXT = {
         ],
         "schema": '{"days":[{"date":"YYYY-MM-DD","meals":[{"slot":"breakfast","title":"Dish name","description":"One-line description","ingredients":[{"name":"Ingredient","amount":"200g"}],"steps":["Step 1","Step 2"],"cookMinutes":20,"servings":2,"nutrition":{"calories":0,"protein":0,"carbs":0,"fat":0}}]}]}',
         "slots": "Meals to plan (slot must be breakfast, lunch or dinner):",
-        "swap_intro": "Give 2 different home-style recipes as a single JSON object with a recipes array only.",
+        "swap_intro": "Give 1 home-style recipe as a single JSON object only.",
         "swap_avoid": "- These dishes are already on the plan. Never reuse any listed dish name; pick a dish whose name and cooking method (stir-fry, steam, soup, grill, etc.) are both completely different: {}",
-        "swap_two": "- Put 2 dishes in the recipes array; the two must also differ from each other in name and cooking method.",
+        "swap_alt": "- Skip the most obvious common dish and pick a less obvious one.",
         "swap_slot": "- Meal: {}",
         "swap_target": "- Target for this meal: about {} kcal",
         "swap_pro": "- Protein for this meal: about {}g",
@@ -864,7 +865,7 @@ def _build_week_prompt(c, slots, locale="ko", chunk_index=0, avoid=()):
     return "\n".join(lines)
 
 
-def _build_swap_prompt(c, slot, avoid, locale="ko"):
+def _build_swap_prompt(c, slot, avoid, locale="ko", variant=0):
     locale = locale if locale in LOCALES else "ko"
     rt, pt, lines = _plan_common(c, locale)
     lines.insert(1, pt["swap_slot"].format(_SLOT_NAMES[locale][slot]))
@@ -880,8 +881,9 @@ def _build_swap_prompt(c, slot, avoid, locale="ko"):
     if c["prioritizeExpiring"]:
         lines.append(rt["expiring"])
     lines.extend(pt["rules"][:1] + pt["rules"][2:])
-    lines.append(pt["swap_two"])
-    lines.append('{"recipes":[%s, ...]}' % pt["swap_schema"])
+    if variant:
+        lines.append(pt["swap_alt"])
+    lines.append(pt["swap_schema"])
     return "\n".join(lines)
 
 
@@ -1048,29 +1050,58 @@ def _pick_swap(parsed, locale, taken):
     return None, "repeat" if repeated else ("language" if parsed else "parse"), repeated
 
 
+def _release_pool(pool):
+    """Answer without waiting for a slower candidate; it ends on its own timeout."""
+    pool.shutdown(wait=False, cancel_futures=True)
+
+
+def _swap_call(conditions, slot, avoid, locale, variant, wait):
+    """One short one-dish call. Returns (recipe, error, reason, repeated_titles)."""
+    text, err, why = _ask(locale, _build_swap_prompt(conditions, slot, avoid, locale, variant), SWAP_MAX_TOKENS, wait)
+    if err:
+        return None, err, why, []
+    taken = {_title_key(a) for a in avoid}
+    recipe, why, repeated = _pick_swap(_parse_recipes(text), locale, taken)
+    return recipe, None if recipe else "upstream", why, repeated
+
+
 def _swap_with_deadline(conditions, slot, avoid, locale):
-    """Up to SWAP_MAX_ATTEMPTS calls, never past SWAP_DEADLINE_S. Returns (recipe, error, reason)."""
+    """Parallel candidates, first good one wins; at most SWAP_MAX_ROUNDS rounds, never past SWAP_DEADLINE_S.
+    Returns (recipe, error, reason)."""
     started = time.monotonic()
     avoid = list(avoid)
     err, why = "upstream", "deadline"
-    for tries in range(1, SWAP_MAX_ATTEMPTS + 1):
+    for round_no in range(SWAP_MAX_ROUNDS):
         remaining = SWAP_DEADLINE_S - (time.monotonic() - started)
-        if tries > 1 and remaining < SWAP_MIN_CALL_S:
+        if round_no and remaining < SWAP_MIN_CALL_S:
             break
         wait = SWAP_TIMEOUT if remaining >= SWAP_TIMEOUT else max(remaining, 1)
-        text, err, why = _ask(locale, _build_swap_prompt(conditions, slot, avoid, locale), SWAP_MAX_TOKENS, wait)
-        if not err:
-            taken = {_title_key(a) for a in avoid}
-            recipe, why, repeated = _pick_swap(_parse_recipes(text), locale, taken)
-            if recipe:
-                return recipe, None, ""
-            err = "upstream"
-            for title in repeated:
-                if len(avoid) < MAX_AVOID + SWAP_CANDIDATES and title not in avoid:
-                    avoid.append(title)
-        if err == "not_configured" or why not in RETRY_REASONS:
+        count = SWAP_CANDIDATES if round_no == 0 else 1
+        reasons = []
+        pool = concurrent.futures.ThreadPoolExecutor(max_workers=count)
+        try:
+            futures = [pool.submit(_swap_call, conditions, slot, list(avoid), locale, v, wait) for v in range(count)]
+            try:
+                for future in concurrent.futures.as_completed(futures, timeout=wait + 2):
+                    recipe, f_err, f_why, repeated = future.result()
+                    if recipe:
+                        return recipe, None, ""
+                    reasons.append((f_err, f_why))
+                    for title in repeated:
+                        if len(avoid) < MAX_AVOID + SWAP_CANDIDATES and title not in avoid:
+                            avoid.append(title)
+            except concurrent.futures.TimeoutError:
+                reasons.append(("upstream", "timeout"))
+        finally:
+            _release_pool(pool)
+        if any(r[0] == "not_configured" for r in reasons):
+            return None, "not_configured", "not_configured"
+        whys = [r[1] for r in reasons]
+        err = "upstream"
+        why = "repeat" if "repeat" in whys else (whys[-1] if whys else "timeout")
+        if not any(w in RETRY_REASONS for w in whys):
             break
-        if why == "http_429":
+        if "http_429" in whys and all(w not in RETRY_REASONS or w == "http_429" for w in whys):
             time.sleep(2.0)
     return None, err, why
 
