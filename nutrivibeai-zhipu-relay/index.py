@@ -60,6 +60,10 @@ PLAN_MAX_TOKENS = 1300
 SWAP_TIMEOUT = 40
 SWAP_MAX_TOKENS = 1100
 RETRY_BUDGET_S = 40
+# Slots left empty by the first wave (same dish picked twice, a failed call) get one more round of
+# calls that know which dishes are taken, only while enough of the time budget remains.
+TOPUP_START_BEFORE_S = 45
+TOPUP_TIMEOUT = 35
 RETRY_REASONS = ("parse", "language", "http_429")
 
 RATE_LIMIT = 12
@@ -806,7 +810,7 @@ def _plan_common(c, locale):
     return rt, pt, lines
 
 
-def _build_week_prompt(c, slots, locale="ko", chunk_index=0):
+def _build_week_prompt(c, slots, locale="ko", chunk_index=0, avoid=()):
     """slots: list of (date, slot) the model must plan in this call."""
     locale = locale if locale in LOCALES else "ko"
     rt, pt, lines = _plan_common(c, locale)
@@ -819,6 +823,8 @@ def _build_week_prompt(c, slots, locale="ko", chunk_index=0):
     if c["prioritizeExpiring"]:
         lines.append(rt["expiring"])
     lines.append(pt["hint"].format(pt["hints"][chunk_index % len(pt["hints"])]))
+    if avoid:
+        lines.append(pt["avoid"].format(", ".join(avoid)))
     lines.extend(pt["rules"])
     lines.append(pt["schema"])
     lines.append(pt["slots"])
@@ -870,13 +876,13 @@ def _pinned_keys(value):
     return keys
 
 
-def _plan_chunk(conditions, locale, slots, index):
-    """One day-sized call. Returns ([(date, slot, recipe)], error, reason)."""
+def _plan_chunk(conditions, locale, slots, index, avoid=(), timeout=PLAN_TIMEOUT, retry=True):
+    """One short call for a couple of meals. Returns ([(date, slot, recipe)], error, reason)."""
     wanted = set(slots)
 
     def attempt():
         text, err, why = _ask(
-            locale, _build_week_prompt(conditions, slots, locale, index), PLAN_MAX_TOKENS, PLAN_TIMEOUT
+            locale, _build_week_prompt(conditions, slots, locale, index, avoid), PLAN_MAX_TOKENS, timeout
         )
         if err:
             return None, err, why
@@ -905,7 +911,7 @@ def _plan_chunk(conditions, locale, slots, index):
             return found, None, ""
         return None, "upstream", "language" if wrong_language else "parse"
 
-    return _with_retry(attempt)
+    return _with_retry(attempt) if retry else attempt()
 
 
 def _handle_meal_plan(data):
@@ -923,27 +929,54 @@ def _handle_meal_plan(data):
     ]
     if not open_slots:
         return 200, {"text": '{"days":[]}', "provider": "zhipu", "usedMock": False, "locale": locale}
+    started = time.monotonic()
     chunks = [open_slots[i : i + PLAN_CHUNK] for i in range(0, len(open_slots), PLAN_CHUNK)]
     with concurrent.futures.ThreadPoolExecutor(max_workers=min(PLAN_MAX_WORKERS, len(chunks))) as pool:
         futures = [pool.submit(_plan_chunk, conditions, locale, chunk, i) for i, chunk in enumerate(chunks)]
         results = [f.result() for f in futures]
-    print(
-        "meal_plan locale=%s ok=%d/%d failed=%s"
-        % (locale, sum(1 for _, err, _ in results if not err), len(results), [why for _, err, why in results if err])
-    )
     meals = {}
     seen_titles = set()
     first_err = "upstream"
-    for found, err, _ in results:
-        if err:
-            first_err = err
-            continue
+
+    def collect(found):
         for date, slot, recipe in found:
             key = recipe["title"].strip().lower()
             if key in seen_titles:
-                continue  # same dish twice in one week: leave the slot for the library
+                continue  # same dish twice in one week: leave the slot for another round
             seen_titles.add(key)
             meals[(date, slot)] = recipe
+
+    for found, err, _ in results:
+        if err:
+            first_err = err
+        else:
+            collect(found)
+    first_wave = len(meals)
+    missing = [slot for slot in open_slots if slot not in meals]
+    if meals and missing and time.monotonic() - started < TOPUP_START_BEFORE_S:
+        avoid = [recipe["title"] for recipe in meals.values()][:MAX_AVOID]
+        top = [missing[i : i + PLAN_CHUNK] for i in range(0, len(missing), PLAN_CHUNK)]
+        with concurrent.futures.ThreadPoolExecutor(max_workers=min(PLAN_MAX_WORKERS, len(top))) as pool:
+            futures = [
+                pool.submit(_plan_chunk, conditions, locale, chunk, i + len(chunks), avoid, TOPUP_TIMEOUT, False)
+                for i, chunk in enumerate(top)
+            ]
+            for f in futures:
+                found, err, _ = f.result()
+                if not err:
+                    collect(found)
+    print(
+        "meal_plan locale=%s calls_ok=%d/%d meals=%d/%d first_wave=%d failed=%s"
+        % (
+            locale,
+            sum(1 for _, err, _ in results if not err),
+            len(results),
+            len(meals),
+            len(open_slots),
+            first_wave,
+            [why for _, err, why in results if err],
+        )
+    )
     if not meals:
         if first_err == "not_configured":
             return 503, {"error": first_err}

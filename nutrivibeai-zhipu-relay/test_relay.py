@@ -641,9 +641,72 @@ class MealPlanLocaleTests(PlanSwapBase):
 
         status, data, calls = self.run_chat(self.plan_body("zh"), responder)
         self.assertEqual(status, 200)
+        # first wave: the failed call is not retried; one top-up call fills its two slots
+        self.assertEqual(len(calls), -(-21 // index.PLAN_CHUNK) + 1)
+        meals = [m for d in json.loads(data["text"])["days"] for m in d["meals"]]
+        self.assertEqual(len(meals), 21)
+
+    def duplicate_then_unique(self, locale="zh"):
+        """First wave answers every call with the same title; calls that list taken dishes get new ones."""
+        counter = {"n": 100}
+        lock = __import__("threading").Lock()
+
+        def responder(n, prompt, system):
+            days = {}
+            for date, slot in _requested(prompt, locale):
+                if "牛肉炒青菜 1" in prompt:  # top-up prompt carries the avoid list
+                    with lock:
+                        counter["n"] += 1
+                        k = counter["n"]
+                else:
+                    k = 1
+                days.setdefault(date, []).append(_meal(locale, k, slot))
+            return json.dumps({"days": [{"date": d, "meals": m} for d, m in days.items()]}, ensure_ascii=False), None
+
+        return responder
+
+    def test_slots_lost_to_duplicates_are_topped_up_with_an_avoid_list(self):
+        status, data, calls = self.run_chat(self.plan_body("zh"), self.duplicate_then_unique())
+        self.assertEqual(status, 200)
+        meals = [m for d in json.loads(data["text"])["days"] for m in d["meals"]]
+        self.assertEqual(len(meals), 21)
+        self.assertEqual(len({m["title"] for m in meals}), 21)
+        first_wave = -(-21 // index.PLAN_CHUNK)
+        top_up = calls[first_wave:]
+        self.assertTrue(top_up)
+        # 20 slots were lost, asked again in short calls that name the dish already taken
+        asked = [p for c in top_up for p in _requested(c["messages"][1]["content"], "zh")]
+        self.assertEqual(len(asked), 20)
+        for c in top_up:
+            self.assertIn("牛肉炒青菜 1", c["messages"][1]["content"])
+            self.assertEqual(c["kwargs"].get("timeout"), index.TOPUP_TIMEOUT)
+
+    def test_top_up_is_skipped_when_the_first_wave_was_slow(self):
+        clock = {"t": 0.0}
+
+        def fake_monotonic():
+            clock["t"] += 20.0
+            return clock["t"]
+
+        with mock.patch("index.time.monotonic", side_effect=fake_monotonic):
+            status, data, calls = self.run_chat(self.plan_body("zh"), self.duplicate_then_unique())
+        self.assertEqual(status, 200)
         self.assertEqual(len(calls), -(-21 // index.PLAN_CHUNK))
         meals = [m for d in json.loads(data["text"])["days"] for m in d["meals"]]
-        self.assertEqual(len(meals), 21 - index.PLAN_CHUNK)
+        self.assertEqual(len(meals), 1)
+
+    def test_top_up_failure_keeps_the_first_wave(self):
+        base = self.duplicate_then_unique()
+
+        def responder(n, prompt, system):
+            if "牛肉炒青菜 1" in prompt:
+                return None, "upstream"
+            return base(n, prompt, system)
+
+        status, data, _ = self.run_chat(self.plan_body("zh"), responder)
+        self.assertEqual(status, 200)
+        meals = [m for d in json.loads(data["text"])["days"] for m in d["meals"]]
+        self.assertEqual(len(meals), 1)
 
     def test_extra_closing_brace_in_a_day_is_repaired(self):
         def responder(n, prompt, system):
