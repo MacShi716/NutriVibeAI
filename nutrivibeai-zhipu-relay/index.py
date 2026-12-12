@@ -54,8 +54,8 @@ LOCALES = ("ko", "zh", "en")
 # retried once inside a time budget; a chunk that still fails is simply left for the browser
 # to fill from the built-in library.
 PLAN_CHUNK = 2
-# Zhipu answers 429 when about ten calls run at once (seen live); six at a time stay clear of it.
-PLAN_MAX_WORKERS = 6
+# All chunks at once is fastest (about 35 s); a burst can still draw a 429, which is retried with backoff.
+PLAN_MAX_WORKERS = 11
 PLAN_TIMEOUT = 45
 # Hard stop for the whole weekly plan so the function (120 s limit) always answers in time.
 PLAN_DEADLINE_S = 95
@@ -65,7 +65,7 @@ SWAP_MAX_TOKENS = 1100
 RETRY_BUDGET_S = 40
 # Slots left empty by the first wave (same dish picked twice, a failed call) get one more round of
 # calls that know which dishes are taken, only while enough of the time budget remains.
-TOPUP_START_BEFORE_S = 45
+TOPUP_START_BEFORE_S = 50
 TOPUP_TIMEOUT = 35
 RETRY_REASONS = ("parse", "language", "repeat", "http_429")
 
@@ -654,13 +654,20 @@ def _ask(locale, prompt, max_tokens, timeout):
 
 
 def _with_retry(attempt):
-    """Run attempt() -> (value, error, reason); try once more for a bad answer or a 429."""
+    """Run attempt() -> (value, error, reason). A bad answer gets one more try; a 429 up to two more, with backoff."""
     started = time.monotonic()
     result = attempt()
-    if result[1] and result[2] in RETRY_REASONS and time.monotonic() - started < RETRY_BUDGET_S:
-        if result[2] == "http_429":
-            time.sleep(1.5)
+    tries = 1
+    while result[1] and time.monotonic() - started < RETRY_BUDGET_S:
+        reason = result[2]
+        if reason == "http_429" and tries < 3:
+            time.sleep(2.0 * tries)
+        elif reason in RETRY_REASONS and reason != "http_429" and tries < 2:
+            pass
+        else:
+            break
         result = attempt()
+        tries += 1
     return result
 
 

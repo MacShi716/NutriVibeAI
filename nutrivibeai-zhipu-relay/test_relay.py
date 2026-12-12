@@ -467,9 +467,29 @@ class MealPlanLocaleTests(PlanSwapBase):
 
         return responder
 
-    def test_at_most_six_calls_run_at_once(self):
+    def test_repeated_429_backs_off_and_gives_up_after_three_tries(self):
+        ok = self.respond_ok("zh")
+        counts = {}
+        lock = __import__("threading").Lock()
+
+        def responder(n, prompt, system):
+            first = _requested(prompt, "zh")[0]
+            with lock:
+                counts[first] = counts.get(first, 0) + 1
+                seen = counts[first]
+            if first[0] == self.START and first[1] == "breakfast":
+                index._detail.value = "http_429"
+                return None, "upstream"
+            return ok(n, prompt, system)
+
+        status, data, calls = self.run_chat(self.plan_body("zh"), responder)
+        self.assertEqual(status, 200)
+        # three tries in the first wave, then the top-up round asks once more (no retry there)
+        self.assertEqual(counts[(self.START, "breakfast")], 4)
+        self.assertEqual([c.args[0] for c in index.time.sleep.call_args_list][:2], [2.0, 4.0])
+
+    def test_all_chunks_run_together_up_to_the_worker_limit(self):
         import threading
-        import time as _time
 
         state = {"now": 0, "peak": 0}
         lock = threading.Lock()
@@ -479,15 +499,15 @@ class MealPlanLocaleTests(PlanSwapBase):
             with lock:
                 state["now"] += 1
                 state["peak"] = max(state["peak"], state["now"])
-            _time.sleep(0.02)
+            threading.Event().wait(0.05)
             with lock:
                 state["now"] -= 1
             return ok(n, prompt, system)
 
         status, _, calls = self.run_chat(self.plan_body("zh"), responder)
         self.assertEqual(status, 200)
-        self.assertGreater(len(calls), index.PLAN_MAX_WORKERS)
         self.assertLessEqual(state["peak"], index.PLAN_MAX_WORKERS)
+        self.assertGreater(state["peak"], 1)
 
     def test_each_locale_fans_out_short_calls_and_covers_the_week(self):
         for locale in ("ko", "zh", "en"):
@@ -647,7 +667,7 @@ class MealPlanLocaleTests(PlanSwapBase):
         self.assertEqual(status, 200)
         self.assertEqual(len(calls), -(-21 // index.PLAN_CHUNK) + 1)
         self.assertEqual(len(json.loads(data["text"])["days"]), 7)
-        index.time.sleep.assert_called_with(1.5)
+        index.time.sleep.assert_called_with(2.0)
 
     def test_calls_stop_at_the_deadline_and_the_plan_still_answers(self):
         clock = {"t": 0.0}
