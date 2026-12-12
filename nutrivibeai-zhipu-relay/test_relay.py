@@ -467,6 +467,28 @@ class MealPlanLocaleTests(PlanSwapBase):
 
         return responder
 
+    def test_at_most_six_calls_run_at_once(self):
+        import threading
+        import time as _time
+
+        state = {"now": 0, "peak": 0}
+        lock = threading.Lock()
+        ok = self.respond_ok("zh")
+
+        def responder(n, prompt, system):
+            with lock:
+                state["now"] += 1
+                state["peak"] = max(state["peak"], state["now"])
+            _time.sleep(0.02)
+            with lock:
+                state["now"] -= 1
+            return ok(n, prompt, system)
+
+        status, _, calls = self.run_chat(self.plan_body("zh"), responder)
+        self.assertEqual(status, 200)
+        self.assertGreater(len(calls), index.PLAN_MAX_WORKERS)
+        self.assertLessEqual(state["peak"], index.PLAN_MAX_WORKERS)
+
     def test_each_locale_fans_out_short_calls_and_covers_the_week(self):
         for locale in ("ko", "zh", "en"):
             with self.subTest(locale=locale):
@@ -627,6 +649,23 @@ class MealPlanLocaleTests(PlanSwapBase):
         self.assertEqual(len(json.loads(data["text"])["days"]), 7)
         index.time.sleep.assert_called_with(1.5)
 
+    def test_calls_stop_at_the_deadline_and_the_plan_still_answers(self):
+        clock = {"t": 0.0}
+        lock = __import__("threading").Lock()
+
+        def fake_monotonic():
+            with lock:
+                clock["t"] += 12.0
+                return clock["t"]
+
+        with mock.patch("index.time.monotonic", side_effect=fake_monotonic):
+            status, data, calls = self.run_chat(self.plan_body("zh"), self.respond_ok("zh"))
+        self.assertEqual(status, 200)
+        self.assertLess(len(calls), 11)  # calls that would start past the deadline are skipped
+        for c in calls:
+            self.assertGreaterEqual(c["kwargs"]["timeout"], 8)
+            self.assertLessEqual(c["kwargs"]["timeout"], index.PLAN_TIMEOUT)
+
     def test_timeouts_are_not_retried(self):
         ok = self.respond_ok("zh")
         state = {"first": True}
@@ -682,13 +721,7 @@ class MealPlanLocaleTests(PlanSwapBase):
             self.assertEqual(c["kwargs"].get("timeout"), index.TOPUP_TIMEOUT)
 
     def test_top_up_is_skipped_when_the_first_wave_was_slow(self):
-        clock = {"t": 0.0}
-
-        def fake_monotonic():
-            clock["t"] += 20.0
-            return clock["t"]
-
-        with mock.patch("index.time.monotonic", side_effect=fake_monotonic):
+        with mock.patch.object(index, "TOPUP_START_BEFORE_S", -1):
             status, data, calls = self.run_chat(self.plan_body("zh"), self.duplicate_then_unique())
         self.assertEqual(status, 200)
         self.assertEqual(len(calls), -(-21 // index.PLAN_CHUNK))
@@ -779,6 +812,14 @@ class SwapLocaleTests(PlanSwapBase):
                 status, data, calls = self.run_chat(self.swap_body(locale), self.responder_ok(other))
                 self.assertEqual((status, data), (502, {"error": "upstream"}))
                 self.assertEqual(len(calls), 2)  # one retry for a wrong-language answer
+
+    def test_repeating_an_avoided_title_is_logged_as_repeat_and_retried(self):
+        body = self.swap_body("zh", avoidTitles=["牛肉炒青菜 1"])
+        with mock.patch("builtins.print") as printed:
+            status, _, calls = self.run_chat(body, self.responder_ok("zh"))
+        self.assertEqual(status, 502)
+        self.assertEqual(len(calls), 2)
+        self.assertIn("reason=repeat", " ".join(str(c.args[0]) for c in printed.call_args_list))
 
     def test_unparseable_answer_is_retried_then_succeeds(self):
         replies = [("no json here", None), (json.dumps(_meal("en", 3)), None)]

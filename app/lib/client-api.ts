@@ -147,7 +147,7 @@ function remoteError(failure: ApiFailure): string | null {
 /** The relay answers in about 10 s; past this the built-in library is shown instead of an endless spinner. */
 export const RECIPE_REQUEST_TIMEOUT_MS = 45_000;
 /** Weekly plan: the relay runs one short call per day in parallel (about 20-40 s). */
-export const PLAN_REQUEST_TIMEOUT_MS = 100_000;
+export const PLAN_REQUEST_TIMEOUT_MS = 110_000;
 /** Swapping one dish is a single short call. */
 export const SWAP_REQUEST_TIMEOUT_MS = 60_000;
 
