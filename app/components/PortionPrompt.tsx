@@ -55,7 +55,7 @@ export default function PortionPrompt({
 
   return (
     <div
-      className="fixed inset-0 z-40 flex items-end justify-center bg-black/30 p-4 sm:items-center"
+      className="nv-overlay fixed inset-0 z-40 flex items-end justify-center bg-black/30 p-4 sm:items-center"
       role="dialog"
       aria-modal="true"
       aria-labelledby="portion-prompt-title"
