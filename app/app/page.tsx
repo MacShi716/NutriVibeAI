@@ -424,11 +424,13 @@ export default function HomePage() {
         <OnboardingGuide />
         <HomeMoment />
         <p className="nv-home__supp text-center text-xs leading-relaxed text-gray-500">
-          {t.home.supplementsLead}{" "}
-          <Link href="/supplements" className="font-medium text-brand-700 underline">
-            {t.home.supplementsLink}
-          </Link>{" "}
-          {t.home.supplementsTail}
+          <span className="nv-home__supp-text">
+            {t.home.supplementsLead}{" "}
+            <Link href="/supplements" className="font-medium text-brand-700 underline">
+              {t.home.supplementsLink}
+            </Link>{" "}
+            {t.home.supplementsTail}
+          </span>
         </p>
       </div>
     </div>

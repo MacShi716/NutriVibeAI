@@ -27,12 +27,12 @@ function Bar({
   const tone = goal && value > goal ? "bg-amber-500" : "bg-brand-500";
   return (
     <div>
-      <div className="mb-1 flex items-center justify-between gap-2 text-xs">
+      <div className="nv-bar-row mb-1 flex items-center justify-between gap-2 text-xs">
         <span className="font-semibold text-gray-700">
           {label}
           {note ? <span className="ml-1 font-normal text-gray-400">{note}</span> : null}
         </span>
-        <span className="text-gray-500">
+        <span className="nv-num text-gray-500">
           {value}
           {goal ? ` / ${goal}` : ""} {unit}
         </span>
