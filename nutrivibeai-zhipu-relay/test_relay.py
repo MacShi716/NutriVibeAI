@@ -467,7 +467,7 @@ class MealPlanLocaleTests(PlanSwapBase):
 
         return responder
 
-    def test_each_locale_fans_out_one_call_per_day_and_covers_the_week(self):
+    def test_each_locale_fans_out_short_calls_and_covers_the_week(self):
         for locale in ("ko", "zh", "en"):
             with self.subTest(locale=locale):
                 index._hits.clear()
@@ -476,7 +476,7 @@ class MealPlanLocaleTests(PlanSwapBase):
                 self.assertEqual(data["locale"], locale)
                 self.assertEqual(data["provider"], "zhipu")
                 self.assertFalse(data["usedMock"])
-                self.assertEqual(len(calls), 7)
+                self.assertEqual(len(calls), -(-21 // index.PLAN_CHUNK))
                 asked = []
                 for c in calls:
                     self.assertLessEqual(c["max_tokens"], index.PLAN_MAX_TOKENS)
@@ -523,7 +523,7 @@ class MealPlanLocaleTests(PlanSwapBase):
                 if locale == "en":
                     self.assertIsNone(index._HAN.search(prompt))
                 # every chunk gets a different style hint and its own meals
-                self.assertEqual(len({c["messages"][1]["content"] for c in calls}), 7)
+                self.assertEqual(len({c["messages"][1]["content"] for c in calls}), len(calls))
 
     def test_default_and_unknown_locale_are_korean(self):
         for top in (None, "fr"):
@@ -546,7 +546,7 @@ class MealPlanLocaleTests(PlanSwapBase):
         self.assertEqual(len(asked), 19)
         self.assertNotIn((self.START, "breakfast"), asked)
         self.assertNotIn((self.START, "lunch"), asked)
-        self.assertEqual(len(calls), 7)  # ceil(19 / 3)
+        self.assertEqual(len(calls), -(-19 // index.PLAN_CHUNK))
         first_day = json.loads(data["text"])["days"][0]
         self.assertEqual([m["slot"] for m in first_day["meals"]], ["dinner"])
 
@@ -573,17 +573,22 @@ class MealPlanLocaleTests(PlanSwapBase):
 
     def test_partial_failure_returns_the_days_that_worked(self):
         ok = self.respond_ok("zh")
+        failed = set()
 
         def responder(n, prompt, system):
             pairs = _requested(prompt, "zh")
             if pairs[0][0] in index._week_dates(self.START)[2:5]:
+                failed.update(pairs)
                 return None, "upstream"
             return ok(n, prompt, system)
 
         status, data, _ = self.run_chat(self.plan_body("zh"), responder)
         self.assertEqual(status, 200)
-        dates = [d["date"] for d in json.loads(data["text"])["days"]]
-        self.assertEqual(dates, index._week_dates(self.START)[:2] + index._week_dates(self.START)[5:])
+        got = {(d["date"], m["slot"]) for d in json.loads(data["text"])["days"] for m in d["meals"]}
+        self.assertTrue(failed)
+        self.assertTrue(got)
+        self.assertTrue(got.isdisjoint(failed))
+        self.assertEqual(len(got) + len(failed), 21)
 
     def test_duplicate_titles_across_days_keep_only_the_first(self):
         def responder(n, prompt, system):
@@ -618,7 +623,7 @@ class MealPlanLocaleTests(PlanSwapBase):
 
         status, data, calls = self.run_chat(self.plan_body("zh"), responder)
         self.assertEqual(status, 200)
-        self.assertEqual(len(calls), 8)
+        self.assertEqual(len(calls), -(-21 // index.PLAN_CHUNK) + 1)
         self.assertEqual(len(json.loads(data["text"])["days"]), 7)
         index.time.sleep.assert_called_with(1.5)
 
@@ -636,8 +641,9 @@ class MealPlanLocaleTests(PlanSwapBase):
 
         status, data, calls = self.run_chat(self.plan_body("zh"), responder)
         self.assertEqual(status, 200)
-        self.assertEqual(len(calls), 7)
-        self.assertEqual(len(json.loads(data["text"])["days"]), 6)
+        self.assertEqual(len(calls), -(-21 // index.PLAN_CHUNK))
+        meals = [m for d in json.loads(data["text"])["days"] for m in d["meals"]]
+        self.assertEqual(len(meals), 21 - index.PLAN_CHUNK)
 
     def test_extra_closing_brace_in_a_day_is_repaired(self):
         def responder(n, prompt, system):

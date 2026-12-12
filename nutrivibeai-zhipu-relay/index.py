@@ -49,14 +49,14 @@ RECIPE_TIMEOUT = 30
 RECIPE_MAX_TOKENS = 1100
 LOCALES = ("ko", "zh", "en")
 
-# Weekly plan: one call per day (up to 3 meals) instead of one 8192-token call for 21 meals,
+# Weekly plan: one call per two meals (about 11 calls for a week) instead of one 8192-token call for 21 meals,
 # which ran past two minutes and fell back. Calls are short, so a 429 or a bad answer is
 # retried once inside a time budget; a chunk that still fails is simply left for the browser
 # to fill from the built-in library.
-PLAN_CHUNK = 3
-PLAN_MAX_WORKERS = 7
-PLAN_TIMEOUT = 45
-PLAN_MAX_TOKENS = 1800
+PLAN_CHUNK = 2
+PLAN_MAX_WORKERS = 11
+PLAN_TIMEOUT = 60
+PLAN_MAX_TOKENS = 1300
 SWAP_TIMEOUT = 40
 SWAP_MAX_TOKENS = 1100
 RETRY_BUDGET_S = 40
@@ -728,7 +728,7 @@ _PLAN_TEXT = {
         "rules": [
             "- 보유 식재료를 우선 사용하고, 기본 양념(소금, 간장, 설탕, 식용유, 물 등) 외에 없는 주재료를 추가하지 마십시오. 제한 식재료는 절대 넣지 마십시오.",
             "- 요청한 끼니마다 서로 다른 요리를 제안하십시오.",
-            "- 간결하게 쓰십시오: 설명은 한 문장, 재료는 7개 이내, 조리 단계는 3~5단계로 각 한 문장.",
+            "- 간결하게 쓰십시오: 설명은 한 문장, 재료는 6개 이내, 조리 단계는 3~4단계로 각 한 문장.",
             "- nutrition에는 calories, protein, carbs, fat 숫자를 넣으십시오. 값은 참고용 추정치입니다.",
             "- 모든 문장은 한국어 높임말(합쇼체)로, 한자나 중국어는 쓰지 마십시오.",
         ],
@@ -753,7 +753,7 @@ _PLAN_TEXT = {
         "rules": [
             "- 优先用手头食材，除了基础调料（盐、酱油、糖、食用油、水等）外，不要加入用户没有的主料；忌口食材一律不能用。",
             "- 每个餐次给出不同的菜。",
-            "- 写得简洁：简介一句话，食材不超过 7 种，步骤 3～5 步，每步一句话。",
+            "- 写得简洁：简介一句话，食材不超过 6 种，步骤 3～4 步，每步一句话。",
             "- nutrition 里写 calories、protein、carbs、fat 数字，只是参考估算。",
             "- 全部使用简体中文，不要出现韩文。",
         ],
@@ -778,7 +778,7 @@ _PLAN_TEXT = {
         "rules": [
             "- Use the ingredients on hand first; apart from basic seasonings (salt, soy sauce, sugar, cooking oil, water) do not add main ingredients the user lacks. Never use avoided ingredients.",
             "- Give a different dish for every listed meal.",
-            "- Keep it short: a one-sentence description, at most 7 ingredients, 3-5 steps of one sentence each.",
+            "- Keep it short: a one-sentence description, at most 6 ingredients, 3-4 steps of one sentence each.",
             "- Put numbers for calories, protein, carbs and fat in nutrition; they are rough estimates.",
             "- Write everything in English only.",
         ],
