@@ -644,6 +644,21 @@ def _language_ok(recipe, locale):
     return _HANGUL.search(text) is None and (locale == "zh" or _HAN.search(text) is None)
 
 
+def _shape_of(text):
+    """Structure-only description of an unusable model answer (no user input, no key)."""
+    cleaned = re.sub(r"```(?:json)?", "", text or "").strip()
+    info = "len=%d head=%r tail=%r" % (len(text or ""), cleaned[:30], cleaned[-60:])
+    start = cleaned.find("{")
+    if start >= 0:
+        try:
+            json.loads(cleaned[start : cleaned.rfind("}") + 1])
+            info += " json=ok"
+        except Exception as exc:  # noqa: BLE001
+            pos = getattr(exc, "pos", 0)
+            info += " json=%s around=%r" % (str(exc)[:60], cleaned[start:][max(0, pos - 25) : pos + 25])
+    return info
+
+
 def _one_recipe(conditions, locale, variant):
     """Returns (recipe, error, reason). reason is a status code or kind, never an upstream body."""
     _detail.value = ""
@@ -662,6 +677,8 @@ def _one_recipe(conditions, locale, variant):
     if err:
         return None, err, getattr(_detail, "value", "") or err
     parsed = _parse_recipes(text)
+    if not parsed:
+        print("recipes parse-debug %s" % _shape_of(text))
     for recipe in parsed:
         if _language_ok(recipe, locale):
             return recipe, None, ""
