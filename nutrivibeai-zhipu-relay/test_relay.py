@@ -336,5 +336,31 @@ class RecipeLocaleTests(unittest.TestCase):
         self.assertEqual(urls, ["a", "b"])
 
 
+class JsonRepairTests(unittest.TestCase):
+    GOOD = '{"recipes":[{"title":"牛肉青菜汤","description":"汤。","ingredients":[{"name":"牛肉","amount":"200g"}],"steps":["煮。"],"cookMinutes":15,"servings":2,"nutrition":{"calories":200,"protein":20,"carbs":15,"fat":10}}]}'
+
+    def test_valid_json_is_untouched(self):
+        self.assertEqual(index._extract_json(self.GOOD)["recipes"][0]["title"], "牛肉青菜汤")
+
+    def test_one_extra_closing_brace_is_repaired(self):
+        bad = self.GOOD.replace('"fat":10}}]}', '"fat":10}}}]}')
+        self.assertRaises(ValueError, json.loads, bad)
+        self.assertEqual(len(index._parse_recipes(bad)), 1)
+
+    def test_missing_closers_are_added(self):
+        bad = self.GOOD[:-3]
+        self.assertEqual(len(index._parse_recipes(bad)), 1)
+
+    def test_braces_inside_strings_are_kept(self):
+        text = '{"recipes":[{"title":"a}b","description":"x{","ingredients":[{"name":"盐","amount":"1g"}],"steps":["s"]}}]}'
+        recipes = index._parse_recipes(text)
+        self.assertEqual(recipes[0]["title"], "a}b")
+        self.assertEqual(recipes[0]["description"], "x{")
+
+    def test_garbage_still_fails(self):
+        self.assertIsNone(index._extract_json("sorry, no recipe"))
+        self.assertEqual(index._parse_recipes('{"recipes":[{"title":"x"'), [])
+
+
 if __name__ == "__main__":
     unittest.main()
