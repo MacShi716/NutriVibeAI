@@ -879,5 +879,71 @@ class SwapLocaleTests(PlanSwapBase):
         self.assertIn("높임말", calls[0]["messages"][0]["content"])
 
 
+class SwapCandidateTests(PlanSwapBase):
+    responder_ok = SwapLocaleTests.responder_ok
+
+    def test_first_candidate_repeats_second_wins_in_one_call(self):
+        for locale in ("ko", "zh", "en"):
+            with self.subTest(locale=locale):
+                index._hits.clear()
+                text = json.dumps({"recipes": [_meal(locale, 1), _meal(locale, 2)]}, ensure_ascii=False)
+                body = self.swap_body(locale, avoidTitles=["%s 1" % SAMPLE[locale]["title"]])
+                with mock.patch("builtins.print") as printed:
+                    status, data, calls = self.run_chat(body, lambda n, p, s: (text, None))
+                self.assertEqual(status, 200)
+                self.assertEqual(len(calls), 1)
+                self.assertEqual(data["recipe"]["title"], "%s 2" % SAMPLE[locale]["title"])
+                self.assertIn("ok=True", " ".join(str(c.args[0]) for c in printed.call_args_list))
+
+    def test_avoid_match_ignores_spaces_and_case(self):
+        text = json.dumps({"recipes": [_meal("en", 1), _meal("en", 2)]})
+        body = self.swap_body("en", avoidTitles=[("%s1" % SAMPLE["en"]["title"]).upper().replace(" ", "")])
+        status, data, calls = self.run_chat(body, lambda n, p, s: (text, None))
+        self.assertEqual((status, len(calls)), (200, 1))
+        self.assertEqual(data["recipe"]["title"], "%s 2" % SAMPLE["en"]["title"])
+
+    def test_retry_adds_repeated_titles_to_the_avoid_list(self):
+        replies = [json.dumps({"recipes": [_meal("ko", 1)]}, ensure_ascii=False), json.dumps({"recipes": [_meal("ko", 3)]}, ensure_ascii=False)]
+        body = self.swap_body("ko", avoidTitles=["%s 1" % SAMPLE["ko"]["title"]])
+        status, data, calls = self.run_chat(body, lambda n, p, s: (replies[n], None))
+        self.assertEqual((status, len(calls)), (200, 2))
+        self.assertEqual(data["recipe"]["title"], "%s 3" % SAMPLE["ko"]["title"])
+
+    def test_prompt_asks_for_two_distinct_dishes_and_strong_avoid(self):
+        body = self.swap_body("ko", avoidTitles=["계란밥", "소고기 장조림"])
+        _, _, calls = self.run_chat(body, self.responder_ok("ko"))
+        prompt = calls[0]["messages"][1]["content"]
+        self.assertIn("2개", prompt)
+        self.assertIn("절대 다시 쓰지", prompt)
+        self.assertIn("조리법", prompt)
+        self.assertIn("계란밥, 소고기 장조림", prompt)
+        self.assertIn('{"recipes":[', prompt)
+        self.assertIsNone(index._HAN.search(prompt))
+        for locale in ("zh", "en"):
+            _, _, calls = self.run_chat(self.swap_body(locale, avoidTitles=["x"]), self.responder_ok(locale))
+            self.assertIsNone(index._HANGUL.search(calls[0]["messages"][1]["content"]))
+
+    def test_swap_time_budget_stays_inside_the_app_timeout(self):
+        self.assertLess(index.SWAP_DEADLINE_S, 60)
+        self.assertLessEqual(index.SWAP_TIMEOUT, index.SWAP_DEADLINE_S)
+        self.assertLessEqual(index.SWAP_TIMEOUT * index.SWAP_MAX_ATTEMPTS, 60)
+        self.assertLessEqual(index.SWAP_MAX_ATTEMPTS, 2)
+        self.assertGreaterEqual(index.SWAP_CANDIDATES, 2)
+
+    def test_no_second_call_after_the_deadline(self):
+        clock = iter([0.0, 0.0, 40.0, 40.0, 40.0])
+        with mock.patch("index.time.monotonic", side_effect=lambda: next(clock, 40.0)):
+            status, data, calls = self.run_chat(self.swap_body("zh", avoidTitles=["牛肉炒青菜 1"]), self.responder_ok("zh"))
+        self.assertEqual((status, len(calls)), (502, 1))
+
+    def test_second_call_timeout_is_cut_to_the_remaining_budget(self):
+        clock = iter([0.0, 0.0, 30.0, 30.0])
+        with mock.patch("index.time.monotonic", side_effect=lambda: next(clock, 30.0)):
+            _, _, calls = self.run_chat(self.swap_body("zh", avoidTitles=["牛肉炒青菜 1"]), self.responder_ok("zh"))
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(calls[0]["kwargs"].get("timeout"), index.SWAP_TIMEOUT)
+        self.assertLessEqual(calls[1]["kwargs"].get("timeout"), index.SWAP_DEADLINE_S - 30)
+
+
 if __name__ == "__main__":
     unittest.main()

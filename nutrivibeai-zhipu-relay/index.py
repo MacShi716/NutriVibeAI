@@ -60,8 +60,14 @@ PLAN_TIMEOUT = 45
 # Hard stop for the whole weekly plan so the function (120 s limit) always answers in time.
 PLAN_DEADLINE_S = 95
 PLAN_MAX_TOKENS = 1300
-SWAP_TIMEOUT = 40
-SWAP_MAX_TOKENS = 1100
+# A swap asks for SWAP_CANDIDATES different dishes in one call, so a repeated dish needs no retry.
+# Whole swap must answer inside the app's 60 s request timeout: per call 26 s, hard stop at 48 s.
+SWAP_CANDIDATES = 2
+SWAP_TIMEOUT = 26
+SWAP_DEADLINE_S = 48
+SWAP_MAX_ATTEMPTS = 2
+SWAP_MIN_CALL_S = 10
+SWAP_MAX_TOKENS = 1700
 RETRY_BUDGET_S = 40
 # Slots left empty by the first wave (same dish picked twice, a failed call) get one more round of
 # calls that know which dishes are taken, only while enough of the time budget remains.
@@ -748,7 +754,9 @@ _PLAN_TEXT = {
         ],
         "schema": '{"days":[{"date":"YYYY-MM-DD","meals":[{"slot":"breakfast","title":"요리명","description":"한 줄 설명","ingredients":[{"name":"재료","amount":"200g"}],"steps":["조리 1","조리 2"],"cookMinutes":20,"servings":2,"nutrition":{"calories":0,"protein":0,"carbs":0,"fat":0}}]}]}',
         "slots": "요청한 끼니:",
-        "swap_intro": "가정식 레시피 하나를 JSON 객체로만 출력하십시오.",
+        "swap_intro": "서로 다른 가정식 레시피 2개를 recipes 배열을 가진 JSON 객체로만 출력하십시오.",
+        "swap_avoid": "- 다음 요리는 이미 식단에 있습니다. 목록의 요리명은 절대 다시 쓰지 말고, 요리명과 조리법(볶음, 찜, 국, 구이 등)이 모두 완전히 다른 요리를 고르십시오: {}",
+        "swap_two": "- recipes 배열에는 요리 2개를 넣으십시오. 두 요리도 서로 요리명과 조리법이 달라야 합니다.",
         "swap_slot": "- 끼니: {}",
         "swap_target": "- 이 끼니 목표 열량 약 {} kcal",
         "swap_pro": "- 이 끼니 단백질 약 {}g",
@@ -773,7 +781,9 @@ _PLAN_TEXT = {
         ],
         "schema": '{"days":[{"date":"YYYY-MM-DD","meals":[{"slot":"breakfast","title":"菜名","description":"一句话简介","ingredients":[{"name":"食材名","amount":"200g"}],"steps":["步骤 1","步骤 2"],"cookMinutes":20,"servings":2,"nutrition":{"calories":0,"protein":0,"carbs":0,"fat":0}}]}]}',
         "slots": "需要安排的餐次（slot 必须用 breakfast、lunch、dinner）：",
-        "swap_intro": "请给出 1 道家常菜，只输出一个 JSON 对象。",
+        "swap_intro": "请给出 2 道不同的家常菜，只输出一个带 recipes 数组的 JSON 对象。",
+        "swap_avoid": "- 以下菜已经在菜单里：绝对不要再用列表里的任何菜名，菜名和做法（炒、蒸、炖、煮、烤等）都要和它们完全不同：{}",
+        "swap_two": "- recipes 数组里放 2 道菜，这两道菜的菜名和做法也要互不相同。",
         "swap_slot": "- 餐次：{}",
         "swap_target": "- 这一餐目标热量约 {} kcal",
         "swap_pro": "- 这一餐蛋白质约 {}g",
@@ -798,7 +808,9 @@ _PLAN_TEXT = {
         ],
         "schema": '{"days":[{"date":"YYYY-MM-DD","meals":[{"slot":"breakfast","title":"Dish name","description":"One-line description","ingredients":[{"name":"Ingredient","amount":"200g"}],"steps":["Step 1","Step 2"],"cookMinutes":20,"servings":2,"nutrition":{"calories":0,"protein":0,"carbs":0,"fat":0}}]}]}',
         "slots": "Meals to plan (slot must be breakfast, lunch or dinner):",
-        "swap_intro": "Give 1 home-style recipe as a single JSON object only.",
+        "swap_intro": "Give 2 different home-style recipes as a single JSON object with a recipes array only.",
+        "swap_avoid": "- These dishes are already on the plan. Never reuse any listed dish name; pick a dish whose name and cooking method (stir-fry, steam, soup, grill, etc.) are both completely different: {}",
+        "swap_two": "- Put 2 dishes in the recipes array; the two must also differ from each other in name and cooking method.",
         "swap_slot": "- Meal: {}",
         "swap_target": "- Target for this meal: about {} kcal",
         "swap_pro": "- Protein for this meal: about {}g",
@@ -864,11 +876,12 @@ def _build_swap_prompt(c, slot, avoid, locale="ko"):
     lines.append(rt["prefs"].format(c["preferences"] or rt["nolimit"]))
     lines.append(rt["restr"].format(c["restrictions"] or rt["none"]))
     if avoid:
-        lines.append(pt["avoid"].format(", ".join(avoid)))
+        lines.append(pt["swap_avoid"].format(", ".join(avoid)))
     if c["prioritizeExpiring"]:
         lines.append(rt["expiring"])
     lines.extend(pt["rules"][:1] + pt["rules"][2:])
-    lines.append(pt["swap_schema"])
+    lines.append(pt["swap_two"])
+    lines.append('{"recipes":[%s, ...]}' % pt["swap_schema"])
     return "\n".join(lines)
 
 
@@ -1018,6 +1031,50 @@ def _handle_meal_plan(data):
     }
 
 
+def _title_key(title):
+    return re.sub(r"\s+", "", str(title)).lower()
+
+
+def _pick_swap(parsed, locale, taken):
+    """First candidate in the right language whose title is not taken. Returns (recipe, reason, repeated_titles)."""
+    repeated = []
+    for recipe in parsed:
+        if not _language_ok(recipe, locale):
+            continue
+        if _title_key(recipe["title"]) in taken:
+            repeated.append(recipe["title"])
+            continue
+        return recipe, "", repeated
+    return None, "repeat" if repeated else ("language" if parsed else "parse"), repeated
+
+
+def _swap_with_deadline(conditions, slot, avoid, locale):
+    """Up to SWAP_MAX_ATTEMPTS calls, never past SWAP_DEADLINE_S. Returns (recipe, error, reason)."""
+    started = time.monotonic()
+    avoid = list(avoid)
+    err, why = "upstream", "deadline"
+    for tries in range(1, SWAP_MAX_ATTEMPTS + 1):
+        remaining = SWAP_DEADLINE_S - (time.monotonic() - started)
+        if tries > 1 and remaining < SWAP_MIN_CALL_S:
+            break
+        wait = SWAP_TIMEOUT if remaining >= SWAP_TIMEOUT else max(remaining, 1)
+        text, err, why = _ask(locale, _build_swap_prompt(conditions, slot, avoid, locale), SWAP_MAX_TOKENS, wait)
+        if not err:
+            taken = {_title_key(a) for a in avoid}
+            recipe, why, repeated = _pick_swap(_parse_recipes(text), locale, taken)
+            if recipe:
+                return recipe, None, ""
+            err = "upstream"
+            for title in repeated:
+                if len(avoid) < MAX_AVOID + SWAP_CANDIDATES and title not in avoid:
+                    avoid.append(title)
+        if err == "not_configured" or why not in RETRY_REASONS:
+            break
+        if why == "http_429":
+            time.sleep(2.0)
+    return None, err, why
+
+
 def _handle_swap(data):
     conditions = _read_conditions(data)
     slot = data.get("slot")
@@ -1032,25 +1089,7 @@ def _handle_swap(data):
                 avoid.append(item.strip()[:80])
             if len(avoid) >= MAX_AVOID:
                 break
-    prompt = _build_swap_prompt(conditions, slot, avoid, locale)
-
-    def attempt():
-        text, err, why = _ask(locale, prompt, SWAP_MAX_TOKENS, SWAP_TIMEOUT)
-        if err:
-            return None, err, why
-        parsed = _parse_recipes(text)
-        taken = {a.lower() for a in avoid}
-        repeated = False
-        for recipe in parsed:
-            if not _language_ok(recipe, locale):
-                continue
-            if recipe["title"].strip().lower() in taken:
-                repeated = True
-                continue
-            return recipe, None, ""
-        return None, "upstream", "repeat" if repeated else ("language" if parsed else "parse")
-
-    recipe, err, why = _with_retry(attempt)
+    recipe, err, why = _swap_with_deadline(conditions, slot, avoid, locale)
     print("swap locale=%s ok=%s reason=%s" % (locale, not err, why))
     if err:
         return (503 if err == "not_configured" else 502), {"error": "not_configured" if err == "not_configured" else "upstream"}
