@@ -540,6 +540,43 @@ def _text_models():
     return [TEXT_MODEL, TEXT_FALLBACK]
 
 
+def _repair_json(text):
+    """Drop closing brackets that match nothing and close any that are still open."""
+    out = []
+    stack = []
+    in_string = False
+    escaped = False
+    for ch in text:
+        if in_string:
+            out.append(ch)
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                in_string = False
+            continue
+        if ch == '"':
+            in_string = True
+            out.append(ch)
+        elif ch in "{[":
+            stack.append("}" if ch == "{" else "]")
+            out.append(ch)
+        elif ch in "}]":
+            if stack and stack[-1] == ch:
+                stack.pop()
+                out.append(ch)
+                if not stack:
+                    break
+            # else: stray closer, skip it
+        else:
+            out.append(ch)
+    if in_string:
+        out.append('"')
+    out.extend(reversed(stack))
+    return "".join(out)
+
+
 def _extract_json(text):
     cleaned = re.sub(r"<think>[\s\S]*?</think>", "", text or "").strip()
     fence = re.search(r"```(?:json)?\s*([\s\S]*?)```", cleaned)
@@ -554,8 +591,14 @@ def _extract_json(text):
     end = max(cleaned.rfind("}"), cleaned.rfind("]"))
     if end <= start:
         return None
+    candidate = cleaned[start : end + 1]
     try:
-        return json.loads(cleaned[start : end + 1])
+        return json.loads(candidate)
+    except Exception:
+        pass
+    # The small model sometimes writes one closing brace too many, or stops early.
+    try:
+        return json.loads(_repair_json(cleaned[start:]))
     except Exception:
         return None
 
@@ -644,21 +687,6 @@ def _language_ok(recipe, locale):
     return _HANGUL.search(text) is None and (locale == "zh" or _HAN.search(text) is None)
 
 
-def _shape_of(text):
-    """Structure-only description of an unusable model answer (no user input, no key)."""
-    cleaned = re.sub(r"```(?:json)?", "", text or "").strip()
-    info = "len=%d head=%r tail=%r" % (len(text or ""), cleaned[:30], cleaned[-60:])
-    start = cleaned.find("{")
-    if start >= 0:
-        try:
-            json.loads(cleaned[start : cleaned.rfind("}") + 1])
-            info += " json=ok"
-        except Exception as exc:  # noqa: BLE001
-            pos = getattr(exc, "pos", 0)
-            info += " json=%s around=%r" % (str(exc)[:60], cleaned[start:][max(0, pos - 25) : pos + 25])
-    return info
-
-
 def _one_recipe(conditions, locale, variant):
     """Returns (recipe, error, reason). reason is a status code or kind, never an upstream body."""
     _detail.value = ""
@@ -677,8 +705,6 @@ def _one_recipe(conditions, locale, variant):
     if err:
         return None, err, getattr(_detail, "value", "") or err
     parsed = _parse_recipes(text)
-    if not parsed:
-        print("recipes parse-debug %s" % _shape_of(text))
     for recipe in parsed:
         if _language_ok(recipe, locale):
             return recipe, None, ""
