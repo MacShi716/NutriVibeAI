@@ -191,7 +191,8 @@ export const zh: Messages = {
   generation: {
     title: "正在生成 AI 菜谱",
     ready: "菜谱已准备好，即将打开结果。",
-    wait: "生成菜谱通常需要 10～20 秒。",
+    wait: "AI 现场生成菜谱，通常需要约 5～15 秒。",
+    elapsed: "已等待 {n} 秒",
     step1: "整理使用条件",
     step1desc: "确认手头食材、偏好与限制",
     step2: "组织提示词",

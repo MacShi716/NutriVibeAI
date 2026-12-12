@@ -121,7 +121,7 @@ export default function RecipesPage() {
     setRegenerating(true);
     setError("");
     try {
-      const outcome = await requestRecipes(result.conditions);
+      const outcome = await requestRecipes(result.conditions, { fresh: true });
       if (!outcome.ok) throw new Error(outcome.error);
       const next = outcome.result;
       storage.saveLastResult(next);

@@ -191,5 +191,150 @@ class RelayTests(unittest.TestCase):
         self.assertFalse(data["usedMock"])
 
 
+def _has_han(text):
+    return any("\u4e00" <= ch <= "\u9fff" for ch in text)
+
+
+def _recipe_json(title, name="牛肉", step="把牛肉炒熟。", amount="200g", description=None):
+    if description is None:
+        description = "简单的家常菜。" if _has_han(title + name + step) else "간단한 가정식입니다."
+    return json.dumps({
+        "recipes": [{
+            "title": title,
+            "description": description,
+            "ingredients": [{"name": name, "amount": amount}],
+            "steps": [step, "装盘。" if _has_han(title + name + step) else ("Serve." if description.isascii() else "접시에 담습니다.")],
+            "cookMinutes": 15,
+            "servings": 2,
+            "nutrition": {"calories": 400, "protein": 30, "carbs": 20, "fat": 15},
+        }]
+    }, ensure_ascii=False)
+
+
+class RecipeLocaleTests(unittest.TestCase):
+    BODY = {"task": "recipes", "ingredients": "牛肉, 青菜, 米饭, 面条", "servings": 2, "cookMinutes": 20}
+
+    def setUp(self):
+        index._hits.clear()
+        self.environ = mock.patch.dict("os.environ", {"ZHIPU_API_KEY": "dummy-key"}, clear=False)
+        self.environ.start()
+
+    def tearDown(self):
+        self.environ.stop()
+        index._hits.clear()
+
+    def run_recipes(self, replies, locale=None):
+        """replies: list of (text, err) returned per call, in call order."""
+        calls = []
+        lock = __import__("threading").Lock()
+
+        def fake_chat(messages, models, max_tokens, temperature, **kwargs):
+            with lock:
+                calls.append({"messages": messages, "max_tokens": max_tokens, "kwargs": kwargs})
+                n = len(calls) - 1
+            return replies[n % len(replies)]
+
+        body = dict(self.BODY)
+        if locale is not None:
+            body["locale"] = locale
+        with mock.patch.object(index, "_chat", side_effect=fake_chat):
+            status, _, data = call(event(body=body))
+        return status, data, calls
+
+    def test_zh_prompt_and_system_are_chinese_and_fan_out(self):
+        status, data, calls = self.run_recipes([(_recipe_json("牛肉炒青菜"), None)], locale="zh")
+        self.assertEqual(status, 200)
+        self.assertEqual(len(calls), index.RECIPE_FANOUT)
+        for c in calls:
+            system, user = c["messages"][0]["content"], c["messages"][1]["content"]
+            self.assertIn("简体中文", system)
+            self.assertIn("牛肉, 青菜, 米饭, 面条", user)
+            self.assertIn("20 分钟", user)
+            self.assertIn("2 人", user)
+            self.assertIsNone(index._HANGUL.search(user))
+            self.assertLessEqual(c["max_tokens"], index.RECIPE_MAX_TOKENS)
+        prompts = {c["messages"][1]["content"] for c in calls}
+        self.assertEqual(len(prompts), index.RECIPE_FANOUT)
+        self.assertEqual(data["locale"], "zh")
+
+    def test_default_locale_is_korean_formal(self):
+        status, data, calls = self.run_recipes([(_recipe_json("소고기볶음", "소고기", "소고기를 볶습니다."), None)])
+        self.assertEqual(status, 200)
+        self.assertEqual(data["locale"], "ko")
+        user = calls[0]["messages"][1]["content"]
+        self.assertIn("보유 식재료", user)
+        self.assertIn("합쇼체", user)
+        self.assertIn("높임말", calls[0]["messages"][0]["content"])
+
+    def test_unknown_locale_falls_back_to_korean(self):
+        status, data, _ = self.run_recipes([(_recipe_json("소고기볶음", "소고기", "소고기를 볶습니다."), None)], locale="fr")
+        self.assertEqual(status, 200)
+        self.assertEqual(data["locale"], "ko")
+
+    def test_en_prompt(self):
+        status, data, calls = self.run_recipes([(_recipe_json("Beef stir-fry", "beef", "Stir-fry the beef.", description="A simple home dish."), None)], locale="en")
+        self.assertEqual(status, 200)
+        self.assertIn("English", calls[0]["messages"][0]["content"])
+        self.assertIn("Ingredients on hand", calls[0]["messages"][1]["content"])
+
+    def test_wrong_language_recipe_is_dropped(self):
+        # zh request answered in Korean by every call -> nothing usable
+        status, data, _ = self.run_recipes([(_recipe_json("소고기볶음", "소고기", "소고기를 볶습니다."), None)], locale="zh")
+        self.assertEqual(status, 502)
+        self.assertEqual(data, {"error": "upstream"})
+
+    def test_korean_with_han_characters_is_dropped(self):
+        status, _, _ = self.run_recipes([(_recipe_json("牛肉볶음", "소고기", "소고기를 볶습니다."), None)], locale="ko")
+        self.assertEqual(status, 502)
+
+    def test_duplicates_are_merged(self):
+        status, data, _ = self.run_recipes([(_recipe_json("牛肉炒青菜"), None)], locale="zh")
+        self.assertEqual(status, 200)
+        self.assertEqual([r["title"] for r in data["recipes"]], ["牛肉炒青菜"])
+
+    def test_partial_failure_still_returns_recipes(self):
+        replies = [
+            (_recipe_json("牛肉炒青菜"), None),
+            (None, "upstream"),
+            (_recipe_json("青菜牛肉汤面", "面条", "煮面条。"), None),
+        ]
+        status, data, calls = self.run_recipes(replies, locale="zh")
+        self.assertEqual(status, 200)
+        self.assertEqual(len(calls), 3)
+        self.assertEqual(sorted(r["title"] for r in data["recipes"]), sorted(["牛肉炒青菜", "青菜牛肉汤面"]))
+        self.assertEqual(data["provider"], "zhipu")
+        self.assertFalse(data["usedMock"])
+
+    def test_all_failed_is_generic_error(self):
+        status, data, _ = self.run_recipes([(None, "upstream")], locale="zh")
+        self.assertEqual((status, data), (502, {"error": "upstream"}))
+
+    def test_not_configured_maps_to_503(self):
+        status, data, _ = self.run_recipes([(None, "not_configured")], locale="zh")
+        self.assertEqual((status, data), (503, {"error": "not_configured"}))
+
+    def test_recipe_calls_use_short_timeout_without_fallback_on_timeout(self):
+        _, _, calls = self.run_recipes([(_recipe_json("牛肉炒青菜"), None)], locale="zh")
+        for c in calls:
+            self.assertEqual(c["kwargs"].get("timeout"), index.RECIPE_TIMEOUT)
+            self.assertFalse(c["kwargs"].get("retry_on_timeout"))
+
+    def test_timeout_does_not_try_fallback_model(self):
+        urls = []
+
+        def slow(req, timeout=None):
+            urls.append(json.loads(req.data.decode("utf-8"))["model"])
+            raise TimeoutError("slow")
+
+        with mock.patch("index.urllib.request.urlopen", side_effect=slow):
+            text, err = index._chat([{"role": "user", "content": "x"}], ["a", "b"], 10, 0.1, timeout=1, retry_on_timeout=False)
+        self.assertEqual((text, err), (None, "upstream"))
+        self.assertEqual(urls, ["a"])
+        urls.clear()
+        with mock.patch("index.urllib.request.urlopen", side_effect=slow):
+            index._chat([{"role": "user", "content": "x"}], ["a", "b"], 10, 0.1, timeout=1)
+        self.assertEqual(urls, ["a", "b"])
+
+
 if __name__ == "__main__":
     unittest.main()

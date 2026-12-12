@@ -8,9 +8,11 @@ This relay is dedicated to NutriVibe; do not reuse other products' endpoints.
 from __future__ import annotations
 
 import base64
+import concurrent.futures
 import json
 import os
 import re
+import socket
 import time
 import urllib.error
 import urllib.parse
@@ -38,6 +40,13 @@ MAX_PINNED = 21
 MAX_AVOID = 40
 MAX_EXPIRING = 40
 MAX_INGREDIENT_NAME = 40
+
+# Recipe generation fans out into parallel one-recipe calls: one long call for three
+# recipes took about 30 s, each short call finishes in a fraction of that.
+RECIPE_FANOUT = 3
+RECIPE_TIMEOUT = 30
+RECIPE_MAX_TOKENS = 1100
+LOCALES = ("ko", "zh", "en")
 
 RATE_LIMIT = 12
 RATE_WINDOW_S = 60
@@ -177,6 +186,14 @@ def _clip(value, limit):
     return text.strip()[:limit]
 
 
+def _locale_of(data, raw=None):
+    """UI language requested by the browser. Anything unknown means Korean."""
+    for source in (data, raw):
+        if isinstance(source, dict) and source.get("locale") in LOCALES:
+            return source["locale"]
+    return "ko"
+
+
 def _read_conditions(data):
     raw = data.get("conditions") if isinstance(data.get("conditions"), dict) else data
     if not isinstance(raw, dict):
@@ -228,6 +245,7 @@ def _read_conditions(data):
         "goalProtein": protein,
         "prioritizeExpiring": raw.get("prioritizeExpiring") is True,
         "expiringIngredients": names,
+        "locale": _locale_of(data, raw),
     }
     total = len(conditions["ingredients"]) + len(conditions["preferences"]) + len(conditions["restrictions"])
     if total > MAX_PROMPT_CHARS:
@@ -243,31 +261,124 @@ def _slot_share(slot):
     return {"breakfast": 0.25, "lunch": 0.35, "dinner": 0.4}.get(slot, 0.33)
 
 
-def _build_recipe_prompt(c):
+SYSTEM_RECIPE_BY_LOCALE = {
+    "ko": SYSTEM_RECIPE,
+    "zh": (
+        "你是 NutriVibe 的家常菜食谱助手。"
+        "全部内容只使用简体中文，自然、口语化，不要出现韩文。"
+        "用户列出的忌口和过敏食材（包括荞麦在内的所有明确项目）在任何情况下都不能使用。"
+        "不要擅自加入用户没有提到的过敏项。"
+        "优先使用用户手头已有的食材，不要编造用户没有的主料。"
+        "营养数值只是参考估算，不做医疗诊断、治疗或处方，也不给疾病建议。"
+        "只输出指定的 JSON，JSON 之外不要有说明，也不要用 Markdown 代码块。"
+    ),
+    "en": (
+        "You are NutriVibe's home-cooking recipe assistant. "
+        "Write everything in natural English only, with no Korean or Chinese text. "
+        "Never use any ingredient the user lists as avoided or allergic (including buckwheat when listed). "
+        "Do not invent allergies the user did not state. "
+        "Build the dish around the ingredients the user already has and do not invent main ingredients they lack. "
+        "Nutrition numbers are rough reference estimates only; give no medical diagnosis, treatment or disease advice. "
+        "Output only the requested JSON, with no text outside it and no markdown code fences."
+    ),
+}
+
+_RECIPE_TEXT = {
+    "ko": {
+        "intro": "아래 조건을 바탕으로 한국 가정식 레시피 1개를 JSON으로 생성하십시오.",
+        "have": "- 보유 식재료: {}",
+        "servings": "- 식사 인원: {}명",
+        "minutes": "- 조리 시간: {}분 이내(총 조리 시간이 이 값을 넘지 않게 하십시오)",
+        "goal_cal": "- 목표 일일 열량: {} kcal (이 끼니는 하루 권장 열량의 약 30% 수준)",
+        "goal_pro": "- 목표 일일 단백질: {} g (이 끼니는 하루 목표의 약 30% 수준)",
+        "expiring": "- 목록 앞쪽의 식재료는 유통기한이 가까우므로 그 재료를 우선 사용하십시오.",
+        "prefs": "- 식습관 및 선호: {}",
+        "restr": "- 기피 및 알레르기: {}",
+        "none": "없음",
+        "nolimit": "제한 없음",
+        "hint": "- 요리 유형 제안: {} (보유 식재료와 명백히 맞지 않으면 다른 유형으로 바꿔도 됩니다)",
+        "hints": ["볶음 또는 구이 요리", "국, 찌개, 탕 또는 죽 같은 국물 요리", "덮밥, 비빔밥, 면 같은 한 그릇 요리"],
+        "rules": [
+            "- 보유 식재료를 최우선으로 활용하고, 기본 양념(소금, 간장, 설탕, 식용유, 물 등) 외에 없는 주재료를 추가하지 마십시오. 제한 식재료는 사용하지 마십시오.",
+            "- 최상위는 반드시 recipes 배열을 가진 JSON 객체여야 하며 배열에는 레시피 1개만 넣으십시오.",
+            "- 간결하게 쓰십시오: 설명은 한 문장, 재료는 8개 이내, 조리 단계는 4~6단계로 각 한 문장.",
+            "- 재료명은 괄호 없이 일반 명칭으로, 수량은 g, ml, 개, 큰술, 작은술 단위로 적으십시오.",
+            '- 식재료로 볼 수 없는 입력은 사용하지 말고, 사용할 수 있는 식재료가 전혀 없으면 {"recipes":[]}만 출력하십시오.',
+            "- 영양 수치는 추정치이며 참고용입니다. 모든 문장은 한국어 높임말(합쇼체)로, 한자나 중국어는 쓰지 마십시오.",
+        ],
+        "schema": '{"recipes":[{"title":"레시피명","description":"한 줄 설명","ingredients":[{"name":"재료명","amount":"수량(예: 200g)"}],"steps":["조리 단계 1","조리 단계 2"],"cookMinutes":20,"servings":2,"nutrition":{"calories":0,"protein":0,"carbs":0,"fat":0}}]}',
+    },
+    "zh": {
+        "intro": "请根据下面的条件生成 1 道中式家常菜谱，只输出 JSON。",
+        "have": "- 手头食材：{}",
+        "servings": "- 用餐人数：{} 人",
+        "minutes": "- 烹饪时间：{} 分钟以内（总用时不能超过这个值）",
+        "goal_cal": "- 每日目标热量：{} kcal（这一餐约占全天的 30%）",
+        "goal_pro": "- 每日目标蛋白质：{} g（这一餐约占全天的 30%）",
+        "expiring": "- 列表靠前的食材快到保质期，请优先使用。",
+        "prefs": "- 饮食习惯与偏好：{}",
+        "restr": "- 忌口与过敏：{}",
+        "none": "无",
+        "nolimit": "无限制",
+        "hint": "- 菜式建议：{}（如果明显不适合手头食材，可以换成更合适的做法）",
+        "hints": ["炒菜或煎烤类", "汤、羹或粥这类带汤的菜", "盖饭、拌饭或面食这类一碗式主食"],
+        "rules": [
+            "- 优先用手头食材，除了基础调料（盐、酱油、糖、食用油、水等）外，不要加入用户没有的主料；忌口食材一律不能用。",
+            "- 最外层必须是带 recipes 数组的 JSON 对象，数组里只放 1 道菜。",
+            "- 写得简洁：简介一句话，食材不超过 8 种，步骤 4～6 步，每步一句话。",
+            "- 食材名用常见名称，不加括号；用量用 g、ml、个、勺等单位。",
+            '- 不是食材的输入不要使用；如果完全没有可用食材，只输出 {"recipes":[]}。',
+            "- 营养数值只是估算，仅供参考。全部使用简体中文，不要出现韩文。",
+        ],
+        "schema": '{"recipes":[{"title":"菜名","description":"一句话简介","ingredients":[{"name":"食材名","amount":"用量（如 200g）"}],"steps":["步骤 1","步骤 2"],"cookMinutes":20,"servings":2,"nutrition":{"calories":0,"protein":0,"carbs":0,"fat":0}}]}',
+    },
+    "en": {
+        "intro": "Create 1 home-style recipe from the conditions below and output JSON only.",
+        "have": "- Ingredients on hand: {}",
+        "servings": "- Servings: {}",
+        "minutes": "- Cooking time: within {} minutes (total time must not exceed this)",
+        "goal_cal": "- Daily calorie goal: {} kcal (this meal is about 30% of the day)",
+        "goal_pro": "- Daily protein goal: {} g (this meal is about 30% of the day)",
+        "expiring": "- Ingredients listed first expire soon, so use them first.",
+        "prefs": "- Preferences: {}",
+        "restr": "- Avoid / allergies: {}",
+        "none": "none",
+        "nolimit": "no limits",
+        "hint": "- Dish style suggestion: {} (switch to a better fit if it clearly does not suit the ingredients)",
+        "hints": ["a stir-fry or pan-fried dish", "a soup, stew or porridge", "a one-bowl rice or noodle dish"],
+        "rules": [
+            "- Use the ingredients on hand first; apart from basic seasonings (salt, soy sauce, sugar, cooking oil, water) do not add main ingredients the user lacks. Never use avoided ingredients.",
+            "- The top level must be a JSON object with a recipes array holding exactly 1 recipe.",
+            "- Keep it short: a one-sentence description, at most 8 ingredients, 4-6 steps of one sentence each.",
+            "- Use plain ingredient names without parentheses and units such as g, ml, pcs, tbsp, tsp.",
+            '- Ignore inputs that are not food; if nothing usable is listed, output only {"recipes":[]}.',
+            "- Nutrition values are rough estimates for reference. Write everything in English only.",
+        ],
+        "schema": '{"recipes":[{"title":"Recipe name","description":"One-line description","ingredients":[{"name":"Ingredient","amount":"Amount (e.g. 200g)"}],"steps":["Step 1","Step 2"],"cookMinutes":20,"servings":2,"nutrition":{"calories":0,"protein":0,"carbs":0,"fat":0}}]}',
+    },
+}
+
+
+def _build_recipe_prompt(c, locale=None, variant=0):
+    locale = locale if locale in LOCALES else c.get("locale") if c.get("locale") in LOCALES else "ko"
+    tx = _RECIPE_TEXT[locale]
     lines = [
-        "아래 조건을 바탕으로 2~3개의 한국 가정식 레시피를 JSON으로 생성하십시오.",
-        f"- 보유 식재료: {c['ingredients'] or '없음'}",
-        f"- 식사 인원: {c['servings']}명",
-        f"- 조리 시간: {c['cookMinutes']}분 이내",
+        tx["intro"],
+        tx["have"].format(c["ingredients"] or tx["none"]),
+        tx["servings"].format(c["servings"]),
+        tx["minutes"].format(c["cookMinutes"]),
     ]
     if c["goalCalories"]:
-        lines.append(f"- 목표 일일 열량: {c['goalCalories']} kcal (이 끼니는 하루 권장 열량의 약 30% 수준)")
+        lines.append(tx["goal_cal"].format(c["goalCalories"]))
     if c["goalProtein"]:
-        lines.append(f"- 목표 일일 단백질: {c['goalProtein']} g (이 끼니는 하루 목표의 약 30% 수준)")
+        lines.append(tx["goal_pro"].format(c["goalProtein"]))
     if c["prioritizeExpiring"]:
-        lines.append("- 목록 앞쪽의 식재료는 유통기한이 가까우므로 그 재료를 우선 사용하십시오.")
-    lines.extend(
-        [
-            f"- 식습관 및 선호: {c['preferences'] or '제한 없음'}",
-            f"- 기피 및 알레르기: {c['restrictions'] or '없음'}",
-            "- 보유 식재료를 최우선으로 활용하고, 제한 식재료는 사용하지 마십시오.",
-            "- 최상위는 반드시 recipes 배열을 가진 JSON 객체여야 합니다. 배열만 출력하지 마십시오.",
-            '{"recipes":[{"title":"레시피명","description":"한 줄 설명","ingredients":[{"name":"재료명","amount":"수량(예: 200g)"}],"steps":["조리 단계 1","조리 단계 2"],"cookMinutes":20,"servings":2,"nutrition":{"calories":0,"protein":0,"carbs":0,"fat":0}}]}',
-            "- 재료명은 괄호 없이 일반 명칭으로, 수량은 g, ml, 개, 큰술, 작은술 단위로 적으십시오.",
-            "- 식재료로 볼 수 없는 입력은 사용하지 말고, 사용할 수 있는 식재료가 전혀 없으면 {\"recipes\":[]}만 출력하십시오.",
-            "- 영양 수치는 추정치이며 참고용입니다.",
-        ]
-    )
+        lines.append(tx["expiring"])
+    lines.append(tx["prefs"].format(c["preferences"] or tx["nolimit"]))
+    lines.append(tx["restr"].format(c["restrictions"] or tx["none"]))
+    lines.append(tx["hint"].format(tx["hints"][variant % len(tx["hints"])]))
+    lines.extend(tx["rules"])
+    lines.append(tx["schema"])
     return "\n".join(lines)
 
 
@@ -359,7 +470,7 @@ def _api_key():
     return (os.environ.get("ZHIPU_API_KEY") or "").strip()
 
 
-def _chat(messages, models, max_tokens, temperature):
+def _chat(messages, models, max_tokens, temperature, timeout=UPSTREAM_TIMEOUT, retry_on_timeout=True):
     key = _api_key()
     if not key:
         return None, "not_configured"
@@ -381,7 +492,7 @@ def _chat(messages, models, max_tokens, temperature):
             },
         )
         try:
-            with urllib.request.urlopen(req, timeout=UPSTREAM_TIMEOUT) as resp:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
         except urllib.error.HTTPError as err:
             status = getattr(err, "code", 0)
@@ -389,6 +500,12 @@ def _chat(messages, models, max_tokens, temperature):
             if status == 429:
                 return None, "upstream"
             last_err = "upstream"
+            continue
+        except (socket.timeout, TimeoutError):
+            # A slow upstream is not helped by waiting on a second model.
+            last_err = "upstream"
+            if not retry_on_timeout:
+                break
             continue
         except Exception:
             last_err = "upstream"
@@ -502,28 +619,73 @@ def _parse_recipes(text):
     return recipes
 
 
+_HANGUL = re.compile(r"[\u1100-\u11ff\u3130-\u318f\uac00-\ud7a3]")
+_HAN = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff]")
+
+
+def _recipe_text(recipe):
+    parts = [recipe["title"], recipe["description"]]
+    parts.extend(row["name"] + " " + row["amount"] for row in recipe["ingredients"])
+    parts.extend(recipe["steps"])
+    return "\n".join(parts)
+
+
+def _language_ok(recipe, locale):
+    """Reject a recipe written in the wrong language (zh/en must have no Hangul, ko no Han)."""
+    text = _recipe_text(recipe)
+    if locale == "ko":
+        return _HAN.search(text) is None
+    return _HANGUL.search(text) is None and (locale == "zh" or _HAN.search(text) is None)
+
+
+def _one_recipe(conditions, locale, variant):
+    prompt = _build_recipe_prompt(conditions, locale, variant)
+    text, err = _chat(
+        [
+            {"role": "system", "content": SYSTEM_RECIPE_BY_LOCALE[locale]},
+            {"role": "user", "content": prompt},
+        ],
+        _text_models(),
+        max_tokens=RECIPE_MAX_TOKENS,
+        temperature=0.7,
+        timeout=RECIPE_TIMEOUT,
+        retry_on_timeout=False,
+    )
+    if err:
+        return None, err
+    for recipe in _parse_recipes(text):
+        if _language_ok(recipe, locale):
+            return recipe, None
+    return None, "upstream"
+
+
 def _handle_recipes(data):
     conditions = _read_conditions(data)
     if not conditions:
         return 400, {"error": "bad_request"}
     if not conditions["ingredients"]:
         return 400, {"error": "bad_request"}
-    prompt = _build_recipe_prompt(conditions)
-    text, err = _chat(
-        [
-            {"role": "system", "content": SYSTEM_RECIPE},
-            {"role": "user", "content": prompt},
-        ],
-        _text_models(),
-        max_tokens=4096,
-        temperature=0.7,
-    )
-    if err:
-        return (503 if err == "not_configured" else 502), {"error": err}
-    recipes = _parse_recipes(text)
+    locale = conditions["locale"]
+    with concurrent.futures.ThreadPoolExecutor(max_workers=RECIPE_FANOUT) as pool:
+        futures = [pool.submit(_one_recipe, conditions, locale, i) for i in range(RECIPE_FANOUT)]
+        results = [f.result() for f in futures]
+    recipes = []
+    seen = set()
+    first_err = "upstream"
+    for recipe, err in results:
+        if err:
+            first_err = err
+            continue
+        key = recipe["title"].strip().lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        recipes.append(recipe)
     if not recipes:
+        if first_err == "not_configured":
+            return 503, {"error": first_err}
         return 502, {"error": "upstream"}
-    return 200, {"recipes": recipes, "provider": "zhipu", "usedMock": False}
+    return 200, {"recipes": recipes, "provider": "zhipu", "usedMock": False, "locale": locale}
 
 
 def _pinned_keys(value):

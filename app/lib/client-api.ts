@@ -8,6 +8,7 @@ import { alignResultLanguage } from "./recipe-language";
 import { HAS_RELAY, RELAY_URL, STATIC_HOST } from "./host";
 import { createWeeklyPlan, swapWeeklyMeal, type PinnedMeal } from "./mealplan";
 import { orderIngredientsForGeneration } from "./pantry";
+import { recipeCacheKey, readRecipeCache, tabCacheStore, writeRecipeCache } from "./recipe-cache";
 import { storage } from "./storage";
 import type { GenerateResult, MealSlot, Recipe, WeeklyPlan } from "./types";
 import { demoVisionIngredients, ingredientMatchesRestriction } from "./vision-demo";
@@ -85,14 +86,18 @@ function isGenericError(message: string): boolean {
  */
 async function postJson<T>(
   url: string | null,
-  body: unknown
+  body: unknown,
+  timeoutMs?: number
 ): Promise<{ ok: true; data: T } | { ok: false; failure: ApiFailure }> {
   if (!url) return { ok: false, failure: { kind: "unavailable" } };
+  const controller = typeof AbortController === "undefined" ? null : new AbortController();
+  const timer = controller && timeoutMs ? setTimeout(() => controller.abort(), timeoutMs) : null;
   try {
     const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
+      signal: controller?.signal,
     });
     const type = (res.headers.get("content-type") ?? "").toLowerCase();
     if (!type.includes("json")) return { ok: false, failure: { kind: "unavailable" } };
@@ -121,6 +126,8 @@ async function postJson<T>(
     return { ok: true, data: data as T };
   } catch {
     return { ok: false, failure: { kind: "unavailable" } };
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 }
 
@@ -137,13 +144,30 @@ function remoteError(failure: ApiFailure): string | null {
   }
 }
 
+/** The relay answers in about 10 s; past this the built-in library is shown instead of an endless spinner. */
+export const RECIPE_REQUEST_TIMEOUT_MS = 45_000;
+
+/** The UI language always decides the recipe language, whatever an older saved form carried. */
+function withUiLocale(body: unknown): unknown {
+  if (typeof window === "undefined" || typeof body !== "object" || body === null) return withLocale(body);
+  return { ...(body as Record<string, unknown>), locale: readStoredLocale() };
+}
+
 export async function requestRecipes(
-  rawBody: unknown
+  rawBody: unknown,
+  options: { fresh?: boolean } = {}
 ): Promise<{ ok: true; result: GenerateResult } | { ok: false; error: string }> {
-  const body = withLocale(rawBody);
+  const body = withUiLocale(rawBody);
+  const cacheKey = recipeCacheKey(body);
+  const store = tabCacheStore();
+  if (!options.fresh) {
+    const cached = readRecipeCache(store, cacheKey);
+    if (cached) return { ok: true, result: cached };
+  }
   const remote = await postJson<GenerateResult & { recipes?: Recipe[] }>(
     recipesUrl(),
-    withRelayTask(body, "recipes")
+    withRelayTask(body, "recipes"),
+    RECIPE_REQUEST_TIMEOUT_MS
   );
   if (remote.ok) {
     const check = parseConditions(body);
@@ -154,9 +178,7 @@ export async function requestRecipes(
       // fall through to library
     } else {
       const finalized = finalizeRecipes(ensureRecipeIds(incoming), generation);
-      return {
-        ok: true,
-        result: alignResultLanguage({
+      const aligned = alignResultLanguage({
           conditions: check.data,
           recipes: finalized.recipes,
           warnings: [...(Array.isArray(remote.data.warnings) ? remote.data.warnings : []), ...finalized.warnings],
@@ -164,8 +186,9 @@ export async function requestRecipes(
           provider: remote.data.provider === "zhipu" ? "zhipu" : remote.data.usedMock ? "mock" : "zhipu",
           generatedAt: typeof remote.data.generatedAt === "string" ? remote.data.generatedAt : new Date().toISOString(),
           locale: generation.locale,
-        }, localeOf(generation)),
-      };
+        }, localeOf(generation));
+      writeRecipeCache(store, cacheKey, aligned);
+      return { ok: true, result: aligned };
     }
   } else {
     const message = remoteError(remote.failure);
