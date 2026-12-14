@@ -20,6 +20,7 @@ import PortionPrompt from "@/components/PortionPrompt";
 import Recipe3D from "@/components/three/Recipe3D";
 import CookDone from "@/components/CookDone";
 import KitchenMode from "@/components/KitchenMode";
+import SafeBoundary from "@/components/SafeBoundary";
 import { PANTRY_EVENT } from "@/lib/pantry";
 import type { Recipe } from "@/lib/types";
 
@@ -227,7 +228,9 @@ export default function RecipeDetailPage() {
         </div>
 
         <div className="mt-6">
-          <Recipe3D recipe={recipe} step={activeStep} onStep={setActiveStep} onKitchen={() => setKitchen(true)} />
+          <SafeBoundary>
+            <Recipe3D recipe={recipe} step={activeStep} onStep={setActiveStep} onKitchen={() => setKitchen(true)} />
+          </SafeBoundary>
         </div>
 
         <h2 className="mt-6 text-base font-bold text-gray-900">{t.detail.ingredients}</h2>
@@ -261,6 +264,17 @@ export default function RecipeDetailPage() {
             </li>
           ))}
         </ol>
+
+        {recipe.steps.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setKitchen(true)}
+            data-testid="steps-kitchen"
+            className="mt-3 w-full rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm font-bold text-gray-700 hover:bg-gray-50"
+          >
+            🍳 {t.kitchen.open}
+          </button>
+        )}
 
         <CookDone
           recipe={recipe}
