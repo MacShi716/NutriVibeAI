@@ -167,6 +167,7 @@ describe("photo names and notes in the UI language (NB-15)", () => {
     assert.deepEqual(localizeIngredientNames(["브로ccoli", "토마토", "계란"], "zh"), ["西兰花", "番茄", "鸡蛋"]);
     assert.deepEqual(localizeIngredientNames(["브로ccoli", "당근"], "en"), ["broccoli", "carrot"]);
     assert.deepEqual(localizeIngredientNames(["브로ccoli", "西兰花"], "ko"), ["브로콜리"]);
+    assert.deepEqual(localizeIngredientNames(["Aubergine", "carrots", "黄瓜"], "ko"), ["가지", "당근", "오이"]);
   });
 
   it("translates the nutrition notes on the detail page", () => {
