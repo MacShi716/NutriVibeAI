@@ -68,8 +68,20 @@ describe("cook -> pantry deduction (NB-16)", () => {
     ], "2026-12-14");
     assert.equal(next.find((p) => p.name === "牛肉")?.amount, "800g");
     assert.equal(next.find((p) => p.name === "牛肉")?.purchasedOn, "2026-12-14");
-    assert.equal(next.find((p) => p.name === "葱")?.amount, "1개");
+    assert.equal(next.find((p) => p.name === "葱")?.amount, "1根");
     assert.equal(next.find((p) => p.name === "酱油")?.amount, "适量");
+  });
+
+  it("keeps the original unit wording and formats sums in the UI language", () => {
+    const zhNext = addBoughtToPantry([{ name: "鸡蛋", amount: "2个", purchasedOn: null, expiresOn: null }], [
+      { name: "鸡蛋", amount: "3个", checked: true },
+      { name: "葱", amount: "1根", checked: true },
+    ], "2026-12-14", "zh");
+    assert.equal(zhNext.find((p) => p.name === "鸡蛋")?.amount, "5个");
+    assert.equal(zhNext.find((p) => p.name === "葱")?.amount, "1根");
+    const koNext = addBoughtToPantry([], [{ name: "대파", amount: "1대", checked: true }], "2026-12-14", "ko");
+    assert.equal(koNext[0].amount, "1대");
+    assert.ok(!HAN.test(koNext[0].amount ?? ""));
   });
 
   it("usage rises when the pantry holds the ingredients", () => {

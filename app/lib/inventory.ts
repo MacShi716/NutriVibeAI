@@ -109,7 +109,7 @@ export function removeFromIngredientField(field: string, names: string[]): strin
 }
 
 /** Add bought shopping items to the pantry: same item adds up when units match, otherwise a new row. */
-export function addBoughtToPantry(pantry: PantryItem[], bought: ShoppingItem[], today: string): PantryItem[] {
+export function addBoughtToPantry(pantry: PantryItem[], bought: ShoppingItem[], today: string, locale: "ko" | "zh" | "en" = "ko"): PantryItem[] {
   const out = pantry.map((p) => ({ ...p }));
   for (const item of bought) {
     const amount = item.amount && !/\+/.test(item.amount) ? item.amount.trim() : item.amount.split("+").map((s) => s.trim()).filter(Boolean)[0] ?? "";
@@ -117,15 +117,17 @@ export function addBoughtToPantry(pantry: PantryItem[], bought: ShoppingItem[], 
       .split("+")
       .map((s) => parseQty(s.trim()))
       .reduce<Qty | null | undefined>((acc, q) => (acc === undefined ? q : acc && q && acc.unit === q.unit ? { value: acc.value + q.value, unit: acc.unit } : null), undefined);
+    // A single amount keeps the original wording (e.g. "1根", "1대"); only sums are re-formatted.
+    const single = !!item.amount && !/\+/.test(item.amount);
     const existing = out.find((p) => sameIngredient(p.name, item.name));
     if (existing) {
       const have = parseQty(existing.amount ?? null);
-      if (have && total && have.unit === total.unit) existing.amount = formatQty({ value: have.value + total.value, unit: have.unit });
-      else if (!existing.amount) existing.amount = total ? formatQty(total) : amount || null;
+      if (have && total && have.unit === total.unit) existing.amount = formatQty({ value: have.value + total.value, unit: have.unit }, locale);
+      else if (!existing.amount) existing.amount = single ? amount || null : total ? formatQty(total, locale) : amount || null;
       existing.purchasedOn = today;
       continue;
     }
-    out.push({ name: item.name, amount: total ? formatQty(total) : amount || null, purchasedOn: today, expiresOn: null });
+    out.push({ name: item.name, amount: single ? amount || null : total ? formatQty(total, locale) : amount || null, purchasedOn: today, expiresOn: null });
   }
   return out;
 }

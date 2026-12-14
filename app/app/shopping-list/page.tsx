@@ -27,7 +27,7 @@ import Basket3D from "@/components/three/Basket3D";
 import { flyToBasket } from "@/components/three/basket";
 
 export default function ShoppingListPage() {
-  const { t } = useUi();
+  const { t, locale } = useUi();
   const [items, setItems] = useState<ShoppingItem[]>([]);
   const [pantry, setPantry] = useState<PantryItem[]>([]);
   const [loaded, setLoaded] = useState(false);
@@ -114,7 +114,7 @@ export default function ShoppingListPage() {
   function moveBoughtToPantry() {
     const bought = items.filter((i) => i.checked);
     if (bought.length === 0) return;
-    const nextPantry = addBoughtToPantry(storage.getPantry(), bought, todayKey());
+    const nextPantry = addBoughtToPantry(storage.getPantry(), bought, todayKey(), locale);
     storage.savePantry(nextPantry);
     window.dispatchEvent(new Event(PANTRY_EVENT));
     const next = items.filter((i) => !i.checked);
