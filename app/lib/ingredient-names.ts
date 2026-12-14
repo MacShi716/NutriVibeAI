@@ -155,6 +155,17 @@ export function splitIngredientNames(raw: string): string[] {
     .filter((name) => name.length > 0);
 }
 
+/** Chinese or English display name -> Korean key, for names the alias table does not know. */
+function reverseDisplay(name: string): string | null {
+  const key = name.replace(/\s+/g, " ").trim().toLowerCase();
+  const extra: Record<string, string> = { aubergine: "가지", eggplants: "가지", scallions: "쪽파", "spring onion": "대파", courgette: "애호박" };
+  if (extra[key]) return extra[key];
+  for (const [ko, v] of Object.entries(DISPLAY)) {
+    if (v.en === key || v.en + "s" === key || v.en + "es" === key || v.zh === name.trim()) return ko;
+  }
+  return null;
+}
+
 /** Comparison key: cleaned, mapped onto the Korean alias table, spelling variants merged. */
 export function canonicalIngredient(raw: string): string {
   const cleaned = cleanIngredientName(raw);
@@ -182,6 +193,8 @@ export function localizeIngredientName(raw: string, locale: Locale): string {
   if (!cleaned) return "";
   if (locale === "ko") {
     if (HANGUL.test(cleaned) && !LATIN.test(cleaned) && !HAN.test(cleaned)) return cleaned;
+    const back = reverseDisplay(cleaned);
+    if (back) return back;
     const ko = canonicalIngredient(cleaned);
     return HANGUL.test(ko) && !HAN.test(ko) && !LATIN.test(ko) ? ko : cleaned;
   }
