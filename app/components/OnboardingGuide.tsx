@@ -37,7 +37,7 @@ export default function OnboardingGuide() {
     >
       <div className="flex items-start justify-between gap-3">
         <h2 className="text-sm font-bold text-gray-900">{t.onboarding.title}</h2>
-        <button type="button" onClick={close} className="nv-press shrink-0 text-xs font-medium text-gray-500 underline">
+        <button type="button" onClick={close} className="nv-press -mr-2 inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center px-2 text-xs font-medium text-gray-600 underline">
           {t.common.close}
         </button>
       </div>
