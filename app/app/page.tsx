@@ -12,6 +12,8 @@ import { collectIngredients, trackEvent } from "@/lib/gamification";
 import { listExpiringNames, PANTRY_EVENT, syncPantry } from "@/lib/pantry";
 import { splitIngredients } from "@/lib/shopping";
 import DailyNutrition from "@/components/DailyNutrition";
+import TodayCalories from "@/components/TodayCalories";
+import WeekTrend from "@/components/WeekTrend";
 import DiningCodeCard from "@/components/DiningCodeCard";
 import Hero3D from "@/components/three/Hero3D";
 import HomeMoment from "@/components/HomeMoment";
@@ -420,6 +422,8 @@ export default function HomePage() {
 
       <div className="nv-home__aside">
         <DailyNutrition />
+        <TodayCalories />
+        <WeekTrend />
         <DiningCodeCard compact />
         <OnboardingGuide />
         <HomeMoment />

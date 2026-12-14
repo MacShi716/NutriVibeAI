@@ -14,6 +14,8 @@ type Props = {
   recipe: Pick<Recipe, "title" | "ingredients" | "steps">;
   step: number;
   onStep: (index: number) => void;
+  /** Opens the full-screen kitchen mode for these steps. */
+  onKitchen?: () => void;
 };
 
 const STEP_MS = 4200;
@@ -56,7 +58,7 @@ function PieceLegend({
  * Without WebGL, or with reduced motion, it shows a static illustration and
  * the same step controls, so nothing on the page depends on 3D.
  */
-export default function Recipe3D({ recipe, step, onStep }: Props) {
+export default function Recipe3D({ recipe, step, onStep, onKitchen }: Props) {
   const { t } = useUi();
   const support = useThreeSupport();
   const [tab, setTab] = useState<"ingredients" | "steps">("steps");
@@ -134,6 +136,19 @@ export default function Recipe3D({ recipe, step, onStep }: Props) {
         <span className="nv-r3d__count" data-testid="r3d-count">
           {format(t.three.stepOf, { n: step + 1, total })}
         </span>
+        {onKitchen && total > 0 ? (
+          <button
+            type="button"
+            onClick={() => {
+              setPlaying(false);
+              onKitchen();
+            }}
+            data-testid="r3d-kitchen"
+            className="nv-press ml-auto rounded-md border border-brand-600 bg-white px-2.5 py-1 text-xs font-semibold text-brand-700 hover:bg-brand-50"
+          >
+            🍳 {t.kitchen.open}
+          </button>
+        ) : null}
       </div>
       <div className="nv-r3d__progress" aria-hidden="true">
         {plans.map((p) => (

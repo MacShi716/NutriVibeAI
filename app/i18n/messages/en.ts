@@ -720,4 +720,59 @@ export const en: Messages = {
     hideToday: "Hide for today",
     turnOff: "Turn off this tip",
   },
+  cook: {
+    done: "I cooked this",
+    title: "Take it out of the pantry",
+    people: "Servings cooked",
+    lead: "Each ingredient's per-serving amount times the servings is taken out of your pantry. Nothing changes until you confirm.",
+    colItem: "Ingredient",
+    colBefore: "Now",
+    colAfter: "After",
+    usedUp: "Used up",
+    noAmount: "No amount recorded, left as is",
+    unitMismatch: "Different unit, left as is",
+    none: "None of this dish's ingredients are in your pantry.",
+    confirm: "Take out",
+    cancel: "Cancel",
+    deducted: "Took {n} items out of the pantry.",
+    undo: "Undo",
+    undone: "Undone."
+  },
+  kitchen: {
+    open: "Kitchen mode",
+    close: "Exit kitchen mode",
+    stepOf: "Step {n} of {total}",
+    prev: "Previous step",
+    next: "Next step",
+    timer: "Start {time} timer",
+    running: "{time} left",
+    finished: "Time's up!",
+    stop: "Stop timer",
+    speakOn: "Read aloud: on",
+    speakOff: "Read aloud: off",
+    noSpeech: "This browser cannot read steps aloud.",
+    wake: "Screen kept on",
+    done: "I cooked this"
+  },
+  pantryAdd: {
+    button: "Add {n} bought items to the pantry",
+    added: "Added {n} items to the pantry and removed them from the list."
+  },
+  today: {
+    title: "Eaten today",
+    empty: "Nothing logged today yet. Add a meal from a recipe page and it shows up here.",
+    meals: "{n} meals",
+    formula: "Total"
+  },
+  trend: {
+    title: "This week's nutrition",
+    empty: "No meals logged in the last 7 days. Add recipes to today's meals to see the trend.",
+    kcal: "Calories (kcal)",
+    macros: "Protein · carbs · fat (g)",
+    protein: "Protein",
+    carbs: "Carbs",
+    fat: "Fat",
+    avg: "{n} kcal a day on logged days",
+    cta: "Get recipes"
+  },
 };

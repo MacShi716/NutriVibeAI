@@ -742,4 +742,59 @@ export const ko = {
     hideToday: "오늘은 숨기기",
     turnOff: "이 안내 끄기",
   },
+  cook: {
+    done: "다 만들었습니다",
+    title: "보유 식재료에서 빼기",
+    people: "만든 인분",
+    lead: "이 요리의 1인분 사용량에 인분을 곱해 보유 식재료에서 뺍니다. 확인 후 적용됩니다.",
+    colItem: "식재료",
+    colBefore: "지금",
+    colAfter: "뺀 뒤",
+    usedUp: "모두 사용",
+    noAmount: "수량이 기록되지 않아 그대로 둡니다",
+    unitMismatch: "단위가 달라 그대로 둡니다",
+    none: "이 요리에 쓰인 재료가 보유 식재료에 없습니다.",
+    confirm: "빼기 적용",
+    cancel: "취소",
+    deducted: "보유 식재료에서 {n}개 항목을 뺐습니다.",
+    undo: "되돌리기",
+    undone: "되돌렸습니다."
+  },
+  kitchen: {
+    open: "주방 모드",
+    close: "주방 모드 닫기",
+    stepOf: "{n} / {total} 단계",
+    prev: "이전 단계",
+    next: "다음 단계",
+    timer: "{time} 타이머 시작",
+    running: "남은 시간 {time}",
+    finished: "시간이 다 되었습니다!",
+    stop: "타이머 멈추기",
+    speakOn: "읽어 주기 켜짐",
+    speakOff: "읽어 주기 꺼짐",
+    noSpeech: "이 브라우저는 음성 읽기를 지원하지 않습니다.",
+    wake: "화면 꺼짐 방지 사용 중",
+    done: "다 만들었습니다"
+  },
+  pantryAdd: {
+    button: "구매한 {n}개를 보유 식재료에 넣기",
+    added: "{n}개 항목을 보유 식재료에 넣고 목록에서 뺐습니다."
+  },
+  today: {
+    title: "오늘 먹은 열량",
+    empty: "아직 오늘 기록이 없습니다. 레시피 상세에서 오늘 식사에 담으면 여기에 표시됩니다.",
+    meals: "{n}끼",
+    formula: "합계"
+  },
+  trend: {
+    title: "이번 주 영양 추이",
+    empty: "최근 7일 식사 기록이 없습니다. 레시피를 오늘 식사에 담으면 추이가 그려집니다.",
+    kcal: "열량 (kcal)",
+    macros: "단백질 · 탄수화물 · 지방 (g)",
+    protein: "단백질",
+    carbs: "탄수화물",
+    fat: "지방",
+    avg: "기록한 날 평균 {n} kcal",
+    cta: "레시피 추천받기"
+  },
 };
