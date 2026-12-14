@@ -21,6 +21,7 @@ import Recipe3D from "@/components/three/Recipe3D";
 import CookDone from "@/components/CookDone";
 import KitchenMode from "@/components/KitchenMode";
 import SafeBoundary from "@/components/SafeBoundary";
+import DiningCodeCard from "@/components/DiningCodeCard";
 import { PANTRY_EVENT } from "@/lib/pantry";
 import type { Recipe } from "@/lib/types";
 
@@ -90,6 +91,8 @@ export default function RecipeDetailPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [recipe, ownedRaw, pantryTick]
   );
+
+  const diningDishes = useMemo(() => (recipe ? [recipe] : []), [recipe]);
 
   const totalCal = useCountUp(recipe ? detail?.totals.calories ?? 0 : 0, 800);
   const [popFav, setPopFav] = useState(false);
@@ -226,6 +229,20 @@ export default function RecipeDetailPage() {
         <div className="mt-5">
           <DishVisual recipe={recipe} variant="hero" />
         </div>
+
+        {recipe.steps.length > 0 && (
+          <div className="mt-6" data-testid="kitchen-entry">
+            <button
+              type="button"
+              onClick={() => setKitchen(true)}
+              data-testid="kitchen-start"
+              className="nv-btn flex min-h-11 w-full items-center justify-center rounded-lg bg-brand-600 px-4 py-3 text-sm font-bold text-white hover:bg-brand-700"
+            >
+              🍳 {t.kitchen.start}
+            </button>
+            <p className="mt-1 text-center text-xs text-gray-500">{t.kitchen.startHint}</p>
+          </div>
+        )}
 
         <div className="mt-6">
           <SafeBoundary>
@@ -388,6 +405,9 @@ export default function RecipeDetailPage() {
           >
             {t.detail.shopping}
           </Link>
+        </div>
+        <div className="mt-6">
+          <DiningCodeCard compact dishes={diningDishes} />
         </div>
       </div>
       {kitchen && (

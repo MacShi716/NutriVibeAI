@@ -63,7 +63,8 @@ export default function DataBackup() {
         <li>{t.backup.step2}</li>
         <li>{t.backup.step3}</li>
       </ol>
-      <div className="mt-3 flex flex-wrap gap-3 text-xs text-gray-600">
+      <h3 className="mt-4 text-sm font-bold text-gray-800">{t.backup.syncTitle}</h3>
+      <div className="mt-2 flex flex-wrap gap-3 text-xs text-gray-600">
         <label className="flex items-center gap-1">
           <input type="radio" name="backup-mode" checked={mode === "merge"} onChange={() => setMode("merge")} />
           {t.backup.merge}
@@ -74,24 +75,12 @@ export default function DataBackup() {
         </label>
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" className={btn} onClick={download}>
-          {t.backup.download}
-        </button>
-        <label className={`${btn} cursor-pointer`}>
-          {t.backup.upload}
-          <input
-            type="file"
-            accept="application/json,.json"
-            className="hidden"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              e.target.value = "";
-              if (!file) return;
-              void file.text().then(restore);
-            }}
-          />
-        </label>
-        <button type="button" className={btn} onClick={() => void copyCode()}>
+        <button
+          type="button"
+          data-testid="sync-make"
+          className="nv-btn rounded-lg bg-brand-600 px-3 py-2 text-xs font-bold text-white hover:bg-brand-700"
+          onClick={() => void copyCode()}
+        >
           {t.backup.makeCode}
         </button>
       </div>
@@ -101,6 +90,7 @@ export default function DataBackup() {
           value={code}
           rows={3}
           aria-label={t.backup.codeLabel}
+          data-testid="sync-code"
           className="nv-inset mt-3 w-full rounded-lg p-2 font-mono text-[11px] text-gray-600"
         />
       )}
@@ -109,12 +99,37 @@ export default function DataBackup() {
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder={t.backup.placeholder}
+          data-testid="sync-input"
           className="nv-field flex-1"
         />
-        <button type="button" className={btn} disabled={!input.trim()} onClick={() => restore(input)}>
+        <button type="button" className={btn} data-testid="sync-import" disabled={!input.trim()} onClick={() => restore(input)}>
           {t.backup.importCode}
         </button>
       </div>
+      <details className="mt-4 rounded-lg border border-gray-200 px-3 py-2" data-testid="backup-advanced">
+        <summary className="cursor-pointer text-xs font-semibold text-gray-600">{t.backup.advanced}</summary>
+        <p className="mt-2 text-xs leading-relaxed text-gray-500">{t.backup.advancedHint}</p>
+        <div className="mt-2 flex flex-wrap gap-2 pb-1">
+          <button type="button" className={btn} data-testid="backup-download" onClick={download}>
+            {t.backup.download}
+          </button>
+          <label className={`${btn} cursor-pointer`}>
+            {t.backup.upload}
+            <input
+              type="file"
+              accept="application/json,.json"
+              className="hidden"
+              data-testid="backup-upload"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (!file) return;
+                void file.text().then(restore);
+              }}
+            />
+          </label>
+        </div>
+      </details>
       {msg && <p className="mt-2 text-xs text-brand-700">{msg}</p>}
     </div>
   );

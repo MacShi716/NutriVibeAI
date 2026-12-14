@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useUi } from "@/components/UiProvider";
 import { format } from "@/i18n/text";
+import { trackEvent } from "@/lib/gamification";
 import { applyDeduction, planCookDeduction, removeFromIngredientField, type DeductRow } from "@/lib/inventory";
 import { PANTRY_EVENT } from "@/lib/pantry";
 import { storage } from "@/lib/storage";
@@ -53,6 +54,7 @@ export default function CookDone({
     setNote(format(t.cook.deducted, { n: effective.length }));
     onClose();
     changed();
+    trackEvent({ type: "cook", recipeId: recipe.id || recipe.title });
   }
 
   function revert() {

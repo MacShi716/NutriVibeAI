@@ -121,6 +121,11 @@ export const zh: Messages = {
     profile_ok: { title: "关心身体", desc: "保存了身体资料" },
     streak_3: { title: "持之以恒", desc: "连续使用了 3 天" },
     roll_3: { title: "幸运厨师", desc: "转了 3 次今天吃什么转盘" },
+    roll_1: { title: "第一次转盘", desc: "第一次转了今天吃什么转盘" },
+    cook_1: { title: "第一次做完", desc: "做完一道菜并扣掉了库存" },
+    cook_10: { title: "厨房常客", desc: "做完了 10 道菜" },
+    plan_1: { title: "菜单规划师", desc: "第一次生成一周菜单" },
+    pantry_move_10: { title: "采购收尾", desc: "把 10 样买到的食材放进了库存" },
   },
   missions: {
     m_recipe: "生成 1 次菜谱",
@@ -130,6 +135,9 @@ export const zh: Messages = {
     m_check: "勾选 3 项购物清单",
     m_roll: "转 1 次转盘",
     m_profile: "保存我的资料",
+    m_cook: "做完 1 道菜",
+    m_plan: "生成一周菜单",
+    m_pantry: "把买到的食材放进库存",
   },
   errors: {
     servings: "请将用餐人数输入为 1 到 12 之间的整数。大量烹调时，请先按 12 人份生成，再按倍数增加。",
@@ -254,6 +262,10 @@ export const zh: Messages = {
     remove: "删除{name}",
     add: "加入手头食材",
     addNameOnly: "只添加名称",
+    checkHint: "认错的食材请取消勾选，只添加勾选的食材。",
+    include: "添加 {name}",
+    selected: "已选 {n} 样",
+    noneChecked: "请至少勾选一样要添加的食材。",
     enterAmounts: "请填写识别到的食材用量后再添加。",
     amountLabel: "{name}的用量",
     amountPlaceholder: "用量（例如：200g）",
@@ -510,6 +522,9 @@ export const zh: Messages = {
     modeReplace: "替换",
     modeMerge: "合并",
     invalid: "这不是有效的备份文件或同步码。",
+    syncTitle: "用同步码换设备",
+    advanced: "高级：文件备份",
+    advancedHint: "导出或导入 JSON 文件，内容和同步码相同。",
   },
   game: {
     title: "游乐场",
@@ -537,6 +552,8 @@ export const zh: Messages = {
     dexTitle: "我的食材图鉴",
     dexHint: "{have}/{total} 种 · 生成菜谱时自动记录",
     dexEmpty: "还没有收集食材。在首页生成菜谱后，您输入的食材会记入图鉴。",
+    earnTitle: "怎么得积分",
+    earnRules: "做完一道菜 +{cook} · 生成一周菜单 +{plan} · 买到的食材放进库存每样 +{item}（最多 +{max}） · 转盘 +{roll}",
   },
   toast: {
     level: "达到等级 {level}！",
@@ -568,6 +585,8 @@ export const zh: Messages = {
     suggestSet: "套餐",
     search: "在 DiningCode 搜索",
     home: "打开 DiningCode 首页",
+    dishLabel: "按当前菜搜索",
+    buckwheatWarn: "荞麦过敏注意：冷面、荞麦面、韩式荞麦凉面、日式荞麦面都可能含荞麦。",
     nearby: "查找附近",
   },
   reminders: {
@@ -650,7 +669,7 @@ export const zh: Messages = {
     addNameOnly: "只添加名称",
   },
   three: {
-    title: "3D 菜谱",
+    title: "3D 预览",
     tabIngredients: "食材 3D",
     tabSteps: "步骤 3D",
     dragHint: "左右拖动可以旋转。点一下食材会显示名称和用量。",
@@ -743,6 +762,8 @@ export const zh: Messages = {
     speakOff: "朗读：关",
     noSpeech: "这个浏览器不支持朗读。",
     wake: "屏幕常亮已开启",
+    start: "进入厨房模式开始做菜",
+    startHint: "大字步骤 · 倒计时 · 语音朗读 · 屏幕常亮",
     done: "做完了"
   },
   pantryAdd: {

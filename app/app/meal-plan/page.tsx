@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useUi } from "@/components/UiProvider";
 import { parseLocale } from "@/i18n/locale";
 import { displayRestrictions, format, localizeMessage, slotLabel, weekdayLabel } from "@/i18n/text";
 import { ko } from "@/i18n/messages/ko";
 import { requestMealSwap, requestWeeklyPlan } from "@/lib/client-api";
 import DiningCodeCard from "@/components/DiningCodeCard";
+import { trackEvent } from "@/lib/gamification";
 import DishVisual from "@/components/DishVisual";
 import PortionPrompt from "@/components/PortionPrompt";
 import { isLoggedToday, logRecipesToday, notifyDaily } from "@/lib/daily";
@@ -72,6 +73,16 @@ export default function MealPlanPage() {
   const withWait = (label: string) =>
     busy && waited >= 3 ? `${label} · ${format(t.generation.elapsed, { n: waited })}` : label;
   const [pendingMeals, setPendingMeals] = useState<Recipe[] | null>(null);
+  // DiningCode keyword source: today's meal for the current time of day first, then the rest of the week.
+  const diningDishes = useMemo(() => {
+    if (!plan) return [];
+    const hour = new Date().getHours();
+    const order: MealSlot[] = hour < 10 ? ["breakfast", "lunch", "dinner"] : hour < 15 ? ["lunch", "dinner", "breakfast"] : ["dinner", "breakfast", "lunch"];
+    const today = plan.days.find((day) => day.date === todayKey());
+    const first = order.map((slot) => today?.meals.find((m) => m.slot === slot)?.recipe ?? null);
+    const rest = plan.days.flatMap((day) => day.meals.map((m) => m.recipe));
+    return [...first, ...rest].filter((r): r is Recipe => r !== null);
+  }, [plan]);
 
   useEffect(() => {
     const saved = storage.getWeeklyPlan();
@@ -136,6 +147,7 @@ export default function MealPlanPage() {
       storage.saveWeeklyPlan(outcome.plan);
       setPlan(outcome.plan);
       setJustMade(true);
+      trackEvent({ type: "weeklyPlan" });
     } catch {
       setError(ko.errors.server);
     } finally {
@@ -250,6 +262,7 @@ export default function MealPlanPage() {
           type="button"
           disabled={busy !== ""}
           onClick={() => void generate(false)}
+          data-testid="plan-generate"
           className={`nv-btn rounded-lg bg-brand-600 font-bold text-white hover:bg-brand-700 disabled:opacity-50 ${
             plan ? "px-4 py-2 text-sm" : "px-5 py-3 text-base"
           }`}
@@ -441,7 +454,7 @@ export default function MealPlanPage() {
         </>
       )}
       <div className="mt-6">
-        <DiningCodeCard />
+        <DiningCodeCard dishes={diningDishes} />
       </div>
       {pendingMeals && (
         <PortionPrompt

@@ -17,7 +17,7 @@ function weekdayOf(iso: string): number {
 }
 
 /** Last 7 days: a calorie bar chart and, when recorded, grouped protein / carbs / fat bars. Plain SVG. */
-export default function WeekTrend() {
+export default function WeekTrend({ bare = false }: { bare?: boolean }) {
   const { t } = useUi();
   const [days, setDays] = useState<TrendDay[] | null>(null);
 
@@ -34,13 +34,18 @@ export default function WeekTrend() {
   const macroMax = Math.max(1, ...days.flatMap((d) => [d.protein, d.carbs, d.fat]));
   const avg = logged.length > 0 ? Math.round(logged.reduce((s, d) => s + d.calories, 0) / logged.length) : 0;
   const colW = 300 / 7;
+  const Wrap = bare ? "div" : "section";
 
   return (
-    <section className="nv-card p-5" data-testid="week-trend">
-      <h2 className="text-sm font-bold text-gray-900">{t.trend.title}</h2>
+    <Wrap className={bare ? undefined : "nv-card p-5"} data-testid="week-trend">
+      {bare ? (
+        <h3 className="text-xs font-bold text-gray-700">{t.trend.title}</h3>
+      ) : (
+        <h2 className="text-sm font-bold text-gray-900">{t.trend.title}</h2>
+      )}
       {logged.length === 0 ? (
         <div className="mt-2" data-testid="week-trend-empty">
-          <p className="text-sm text-gray-500">{t.trend.empty}</p>
+          {!bare && <p className="text-sm text-gray-500">{t.trend.empty}</p>}
           <Link href="/recipes" className="nv-press mt-2 inline-block text-sm font-medium text-brand-700 underline">
             {t.trend.cta}
           </Link>
@@ -104,6 +109,6 @@ export default function WeekTrend() {
           )}
         </>
       )}
-    </section>
+    </Wrap>
   );
 }

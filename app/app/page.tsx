@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { requestRecipes } from "@/lib/client-api";
 import { USES_REMOTE_AI } from "@/lib/host";
@@ -12,10 +13,8 @@ import { collectIngredients, trackEvent } from "@/lib/gamification";
 import { listExpiringNames, PANTRY_EVENT, syncPantry } from "@/lib/pantry";
 import { splitIngredients } from "@/lib/shopping";
 import DailyNutrition from "@/components/DailyNutrition";
-import TodayCalories from "@/components/TodayCalories";
-import WeekTrend from "@/components/WeekTrend";
+import IntakeCard from "@/components/IntakeCard";
 import DiningCodeCard from "@/components/DiningCodeCard";
-import Hero3D from "@/components/three/Hero3D";
 import HomeMoment from "@/components/HomeMoment";
 import IngredientAdder from "@/components/IngredientAdder";
 import GenerationSteps from "@/components/GenerationSteps";
@@ -26,7 +25,10 @@ import RestrictionPicker from "@/components/RestrictionPicker";
 import { useUi } from "@/components/UiProvider";
 import { format, localizeMessage } from "@/i18n/text";
 import { ko } from "@/i18n/messages/ko";
-import type { UserConditions } from "@/lib/types";
+import type { Recipe, UserConditions } from "@/lib/types";
+
+// The decorative 3D hero is split out of the home bundle and started late (see Hero3D).
+const Hero3D = dynamic(() => import("@/components/three/Hero3D"), { ssr: false });
 
 const EMPTY: UserConditions = {
   ingredients: "",
@@ -53,6 +55,7 @@ export default function HomePage() {
     protein: null,
   });
   const hadSavedConditions = useRef(false);
+  const [lastDishes, setLastDishes] = useState<Recipe[]>([]);
 
   function readProfileGoals(): { calories: number | null; protein: number | null } {
     const profile = storage.getProfile();
@@ -75,6 +78,7 @@ export default function HomePage() {
     hadSavedConditions.current = saved != null;
     setForm(saved ?? EMPTY);
     setShowDemoNote(storage.getLastResult()?.usedMock === true || (!USES_REMOTE_AI && storage.getLastResult() == null));
+    setLastDishes(storage.getLastResult()?.recipes ?? []);
     setMounted(true);
   }, []);
 
@@ -422,9 +426,8 @@ export default function HomePage() {
 
       <div className="nv-home__aside">
         <DailyNutrition />
-        <TodayCalories />
-        <WeekTrend />
-        <DiningCodeCard compact />
+        <IntakeCard />
+        <DiningCodeCard compact dishes={lastDishes} />
         <OnboardingGuide />
         <HomeMoment />
         <p className="nv-home__supp text-center text-xs leading-relaxed text-gray-500">
