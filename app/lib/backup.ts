@@ -4,6 +4,8 @@ import { translateToKorean } from "./alias";
 import { isValidServings } from "./limits";
 import type { DailyLog, PantryItem, Recipe, ReminderSettings, SupplementItem, SupplementLog, UserConditions, UserProfile, WeeklyPlan } from "./types";
 import type { HistoryEntry } from "./storage";
+import { HISTORY_DAYS, type DailyHistory, type DayTotals } from "./trend";
+import { addDays } from "./dates";
 
 const PREFIX = "nutrivibe:";
 
@@ -25,6 +27,7 @@ const KEY = {
   weekly: "nutrivibe:weeklyPlan",
   pantry: "nutrivibe:pantry",
   daily: "nutrivibe:dailyLog",
+  dailyHistory: "nutrivibe:dailyHistory",
   conditions: "nutrivibe:conditions",
   lastResult: "nutrivibe:lastResult",
   supplements: "nutrivibe:supplements",
@@ -318,6 +321,34 @@ function mergeDaily(local: string | null, incoming: string): string {
   return JSON.stringify({ date: current.date, entries: Array.from(map.values()) });
 }
 
+function isDayTotals(v: unknown): v is DayTotals {
+  if (!v || typeof v !== "object") return false;
+  const d = v as Record<string, unknown>;
+  return ["calories", "protein", "carbs", "fat", "meals"].every((k) => typeof d[k] === "number" && Number.isFinite(d[k] as number));
+}
+
+/** Per-day union of two weekly histories; on the same day the record with more meals wins (ties: incoming). Keeps HISTORY_DAYS days. */
+export function mergeDailyHistory(local: string | null, incoming: string): string {
+  const current = readJson<DailyHistory>(local);
+  const next = readJson<DailyHistory>(incoming);
+  const valid = (h: DailyHistory | null) =>
+    h && typeof h === "object" && !Array.isArray(h)
+      ? Object.entries(h).filter(([date, v]) => /^\d{4}-\d{2}-\d{2}$/.test(date) && isDayTotals(v))
+      : [];
+  const out: DailyHistory = {};
+  for (const [date, v] of valid(current)) out[date] = v;
+  for (const [date, v] of valid(next)) {
+    const prev = out[date];
+    if (!prev || v.meals >= prev.meals) out[date] = v;
+  }
+  const dates = Object.keys(out).sort();
+  if (dates.length > 0) {
+    const cutoff = addDays(dates[dates.length - 1], -(HISTORY_DAYS - 1));
+    for (const d of dates) if (d < cutoff) delete out[d];
+  }
+  return JSON.stringify(out);
+}
+
 function preferText(current: unknown, next: unknown): string {
   if (typeof current === "string" && current.trim()) return current;
   return typeof next === "string" ? next : "";
@@ -409,6 +440,8 @@ function mergeValue(key: string, local: string | null, incoming: string): string
       return mergePantry(local, incoming);
     case KEY.daily:
       return mergeDaily(local, incoming);
+    case KEY.dailyHistory:
+      return mergeDailyHistory(local, incoming);
     case KEY.conditions:
       return mergeConditions(local, incoming);
     case KEY.lastResult:
@@ -439,8 +472,11 @@ export function importBackup(backup: Backup, mode: ImportMode): number {
     ([key, value]) => key.startsWith(PREFIX) && typeof value === "string"
   );
   if (mode === "replace") {
+    // Backups made before the weekly trend existed have no dailyHistory: keep this device's history instead of wiping it.
+    const keepHistory = entries.some(([key]) => key === KEY.dailyHistory) ? null : window.localStorage.getItem(KEY.dailyHistory);
     localKeys().forEach((key) => window.localStorage.removeItem(key));
     entries.forEach(([key, value]) => window.localStorage.setItem(key, value));
+    if (keepHistory !== null) window.localStorage.setItem(KEY.dailyHistory, keepHistory);
     return entries.length;
   }
   if (mode === "merge") {
