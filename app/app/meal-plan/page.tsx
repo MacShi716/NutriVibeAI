@@ -15,6 +15,7 @@ import { todayKey, weekdayIndex } from "@/lib/dates";
 import { listExpiringNames } from "@/lib/pantry";
 import { estimateDailyCalories, targetCalories } from "@/lib/profile";
 import { mergeShoppingItems, weeklyShoppingList } from "@/lib/shopping";
+import { perServingNutrition } from "@/lib/portion";
 import { isCalorieEstimateUnavailable } from "@/lib/nutrition";
 import { storage } from "@/lib/storage";
 import type { MealSlot, Recipe, UserConditions, WeeklyPlan } from "@/lib/types";
@@ -197,7 +198,10 @@ export default function MealPlanPage() {
 
   function applyShopping() {
     if (!plan) return;
-    const weekly = weeklyShoppingList(plan);
+    const weekly = weeklyShoppingList(
+      plan,
+      storage.getPantry().map((item) => item.name)
+    );
     const merged = mergeShoppingItems([storage.getShopping().items, weekly]);
     storage.saveShopping(merged);
     setNote({ kind: "merged", count: weekly.length });
@@ -380,10 +384,10 @@ export default function MealPlanPage() {
                                     {isCalorieEstimateUnavailable(meal.recipe.ingredients)
                                       ? t.common.calorieUnavailable
                                       : format(t.mealPlan.macros, {
-                                          cal: meal.recipe.nutrition.calories,
-                                          protein: meal.recipe.nutrition.protein,
-                                          carbs: meal.recipe.nutrition.carbs,
-                                          fat: meal.recipe.nutrition.fat,
+                                          cal: perServingNutrition(meal.recipe).calories,
+                                          protein: perServingNutrition(meal.recipe).protein,
+                                          carbs: perServingNutrition(meal.recipe).carbs,
+                                          fat: perServingNutrition(meal.recipe).fat,
                                         })}
                                   </p>
                                 )}

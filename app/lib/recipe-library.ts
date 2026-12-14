@@ -5,6 +5,7 @@ import zhSource from "../data/recipes/zh.json";
 import { translateToKorean } from "./alias";
 import { mockRecipes } from "./mock";
 import { estimateNutrition } from "./nutrition";
+import { saneRecipePortion } from "./portion";
 import { splitIngredients } from "./shopping";
 import type { Recipe, UserConditions } from "./types";
 
@@ -61,7 +62,7 @@ function scaleAmount(amount: string, servings: number, base = 2): string {
   });
 }
 
-function toRecipe(template: LibraryRecipe, c: UserConditions, index: number): Recipe {
+export function toRecipe(template: LibraryRecipe, c: UserConditions, index: number): Recipe {
   const servings = c.servings > 0 ? c.servings : 2;
   const limit = c.cookMinutes > 0 ? c.cookMinutes : 20;
   const base: Recipe = {
@@ -77,7 +78,7 @@ function toRecipe(template: LibraryRecipe, c: UserConditions, index: number): Re
     servings,
     nutrition: { calories: 0, protein: 0, carbs: 0, fat: 0 },
   };
-  return { ...base, nutrition: estimateNutrition(base) };
+  return saneRecipePortion({ ...base, nutrition: estimateNutrition(base) });
 }
 
 /**

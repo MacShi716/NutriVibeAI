@@ -12,6 +12,7 @@ import { recipeCacheKey, readRecipeCache, tabCacheStore, writeRecipeCache } from
 import { storage } from "./storage";
 import type { GenerateResult, MealSlot, Recipe, WeeklyPlan } from "./types";
 import { demoVisionIngredients, ingredientMatchesRestriction } from "./vision-demo";
+import { localizeIngredientNames } from "./ingredient-names";
 
 
 function withLocale(body: unknown): unknown {
@@ -366,9 +367,10 @@ export async function requestVision(
 ): Promise<{ ok: true; ingredients: string[]; demo: boolean } | { ok: false; error: string }> {
   const restrictions = currentRestrictions();
   const url = visionUrl();
-  if (!url) return { ok: true, ingredients: demoVisionIngredients(restrictions), demo: true };
+  if (!url) return { ok: true, ingredients: localizeIngredientNames(demoVisionIngredients(restrictions), readStoredLocale()), demo: true };
   try {
     if (restrictions && !body.has("restrictions")) body.append("restrictions", restrictions);
+    if (!body.has("locale")) body.append("locale", readStoredLocale());
 
     let res: Response;
     if (HAS_RELAY) {
@@ -385,6 +387,7 @@ export async function requestVision(
           image,
           mimeType: file.type,
           restrictions,
+          locale: readStoredLocale(),
         }),
       });
     } else {
@@ -393,22 +396,22 @@ export async function requestVision(
 
     const type = (res.headers.get("content-type") ?? "").toLowerCase();
     if (!type.includes("json")) {
-      return { ok: true, ingredients: demoVisionIngredients(restrictions), demo: true };
+      return { ok: true, ingredients: localizeIngredientNames(demoVisionIngredients(restrictions), readStoredLocale()), demo: true };
     }
     let data: unknown;
     try {
       data = await res.json();
     } catch {
-      return { ok: true, ingredients: demoVisionIngredients(restrictions), demo: true };
+      return { ok: true, ingredients: localizeIngredientNames(demoVisionIngredients(restrictions), readStoredLocale()), demo: true };
     }
     const record = typeof data === "object" && data !== null ? (data as { ingredients?: unknown; demo?: unknown; error?: unknown }) : {};
     if (!res.ok) {
       if (res.status === 429 || res.status === 502 || res.status === 503) {
-        return { ok: true, ingredients: demoVisionIngredients(restrictions), demo: true };
+        return { ok: true, ingredients: localizeIngredientNames(demoVisionIngredients(restrictions), readStoredLocale()), demo: true };
       }
       const message = typeof record.error === "string" && record.error.trim() ? record.error : "사진 인식에 실패했습니다.";
       if (isGenericError(message)) {
-        return { ok: true, ingredients: demoVisionIngredients(restrictions), demo: true };
+        return { ok: true, ingredients: localizeIngredientNames(demoVisionIngredients(restrictions), readStoredLocale()), demo: true };
       }
       return { ok: false, error: message };
     }
@@ -416,8 +419,9 @@ export async function requestVision(
       ? record.ingredients.filter((item): item is string => typeof item === "string")
       : [];
     const demo = record.demo === true;
-    return { ok: true, ingredients: demo ? withoutRestricted(ingredients, restrictions) : ingredients, demo };
+    const localized = localizeIngredientNames(ingredients, readStoredLocale());
+    return { ok: true, ingredients: withoutRestricted(localized, restrictions), demo };
   } catch {
-    return { ok: true, ingredients: demoVisionIngredients(restrictions), demo: true };
+    return { ok: true, ingredients: localizeIngredientNames(demoVisionIngredients(restrictions), readStoredLocale()), demo: true };
   }
 }

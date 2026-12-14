@@ -8,7 +8,16 @@ import { ko } from "@/i18n/messages/ko";
 import { trackEvent } from "@/lib/gamification";
 import DiningCodeCard from "@/components/DiningCodeCard";
 import { ingredientExpiryMark } from "@/lib/pantry";
-import { buildShoppingList, groupShoppingItems, mergeShoppingItems, type ShoppingItem } from "@/lib/shopping";
+import {
+  addShoppingItem,
+  buildShoppingList,
+  groupShoppingItems,
+  mergeShoppingItems,
+  normalizeShoppingItems,
+  removeShoppingItem,
+  withoutOwned,
+  type ShoppingItem,
+} from "@/lib/shopping";
 import { storage } from "@/lib/storage";
 import type { PantryItem } from "@/lib/types";
 import Basket3D from "@/components/three/Basket3D";
@@ -22,19 +31,54 @@ export default function ShoppingListPage() {
   const [copied, setCopied] = useState(false);
   const [mergedFav, setMergedFav] = useState(false);
   const [error, setError] = useState("");
+  const [newName, setNewName] = useState("");
+  const [newAmount, setNewAmount] = useState("");
+
+  /** What is already on hand: the home ingredient field plus the pantry. */
+  function ownedNow(): string[] {
+    const result = storage.getLastResult();
+    return [
+      storage.getConditions()?.ingredients ?? "",
+      result?.conditions.ingredients ?? "",
+      ...storage.getPantry().map((item) => item.name),
+    ];
+  }
 
   useEffect(() => {
     const result = storage.getLastResult();
     const saved = storage.getShopping();
+    const owned = ownedNow();
     if (saved.items.length > 0) {
-      setItems(saved.items);
+      const cleaned = withoutOwned(normalizeShoppingItems(saved.items), owned);
+      setItems(cleaned);
+      if (JSON.stringify(cleaned) !== JSON.stringify(saved.items)) storage.saveShopping(cleaned);
     } else if (result && result.recipes.length > 0) {
-      const lists = result.recipes.map((r) => buildShoppingList(r.ingredients, result.conditions.ingredients));
+      const lists = result.recipes.map((r) => buildShoppingList(r.ingredients, owned));
       setItems(mergeShoppingItems(lists));
     }
     setPantry(storage.getPantry());
     setLoaded(true);
   }, []);
+
+  function addManual(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newName.trim()) {
+      setError(ko.errors.ingredientNeedName);
+      return;
+    }
+    const next = addShoppingItem(items, newName, newAmount);
+    setItems(next);
+    storage.saveShopping(next);
+    setNewName("");
+    setNewAmount("");
+    setError("");
+  }
+
+  function removeItem(name: string) {
+    const next = removeShoppingItem(items, name);
+    setItems(next);
+    storage.saveShopping(next);
+  }
 
   function addFavoritesToShopping() {
     const favs = storage.getFavorites();
@@ -42,8 +86,7 @@ export default function ShoppingListPage() {
       setError(ko.errors.noFavorites);
       return;
     }
-    const ownedRaw = storage.getLastResult()?.conditions.ingredients ?? "";
-    const favItems = mergeShoppingItems(favs.map((r) => buildShoppingList(r.ingredients, ownedRaw)));
+    const favItems = mergeShoppingItems(favs.map((r) => buildShoppingList(r.ingredients, ownedNow())));
     const next = mergeShoppingItems([items, favItems]);
     setItems(next);
     storage.saveShopping(next);
@@ -96,6 +139,28 @@ export default function ShoppingListPage() {
       </div>
 
       {error && <p className="nv-error mb-3">{localizeMessage(error, t)}</p>}
+
+      <form onSubmit={addManual} className="nv-card mb-4 flex flex-wrap items-center gap-2 p-3" data-testid="shopping-add">
+        <input
+          value={newName}
+          onChange={(e) => setNewName(e.target.value)}
+          placeholder={t.shopping.addName}
+          aria-label={t.shopping.addName}
+          maxLength={40}
+          className="min-w-0 flex-[2] rounded-lg border border-gray-300 px-3 py-2 text-sm"
+        />
+        <input
+          value={newAmount}
+          onChange={(e) => setNewAmount(e.target.value)}
+          placeholder={t.shopping.addAmount}
+          aria-label={t.shopping.addAmount}
+          maxLength={20}
+          className="min-w-0 flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm"
+        />
+        <button type="submit" className="nv-btn rounded-lg bg-brand-600 px-4 py-2 text-sm font-bold text-white hover:bg-brand-700">
+          {t.shopping.addButton}
+        </button>
+      </form>
 
       {items.length === 0 ? (
         <div className="nv-card nv-empty p-10">
@@ -151,6 +216,19 @@ export default function ShoppingListPage() {
                             <span className="text-[11px] font-semibold text-amber-700">{t.expiry.soon}</span>
                           )}
                           <span className="text-xs text-gray-500">{item.amount}</span>
+                          <button
+                            type="button"
+                            data-testid="shopping-remove"
+                            aria-label={format(t.shopping.removeItem, { name: item.name })}
+                            title={format(t.shopping.removeItem, { name: item.name })}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              removeItem(item.name);
+                            }}
+                            className="nv-press rounded px-1.5 text-sm leading-none text-gray-400 hover:text-red-600"
+                          >
+                            ×
+                          </button>
                         </label>
                       </li>
                     );

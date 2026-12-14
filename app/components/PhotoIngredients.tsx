@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useUi } from "@/components/UiProvider";
 import { format, localizeMessage } from "@/i18n/text";
 import { ko } from "@/i18n/messages/ko";
-import { translateToKorean } from "@/lib/alias";
+import { localizeIngredientName, localizeIngredientNames } from "@/lib/ingredient-names";
 import { requestVision } from "@/lib/client-api";
 
 const MAX_ORIGINAL = 15 * 1024 * 1024;
@@ -31,7 +31,7 @@ export default function PhotoIngredients({
 }: {
   onAdd: (items: { name: string; amount: string }[]) => void;
 }) {
-  const { t } = useUi();
+  const { t, locale } = useUi();
   const [items, setItems] = useState<{ name: string; amount: string }[]>([]);
   const [demo, setDemo] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -62,7 +62,8 @@ export default function PhotoIngredients({
         setError(data.error);
         return;
       }
-      const names = Array.from(new Set(data.ingredients.map((name) => translateToKorean(name)).filter(Boolean)));
+      // Show names in the UI language and repair mixed spellings such as "브로ccoli".
+      const names = localizeIngredientNames(data.ingredients, locale);
       setItems(names.map((name) => ({ name, amount: "" })));
       setDemo(Boolean(data.demo));
       if (names.length === 0) setError(ko.errors.photoNone);
@@ -80,7 +81,7 @@ export default function PhotoIngredients({
   function commit(allowEmptyAmount: boolean) {
     const next = items
       .map((item) => ({
-        name: translateToKorean(item.name).replace(/[,，、]/g, " ").trim(),
+        name: localizeIngredientName(item.name.replace(/[,，、]/g, " "), locale).trim(),
         amount: item.amount.trim(),
       }))
       .filter((item) => item.name.length > 0);
