@@ -110,7 +110,8 @@ const HAN = /[\u3400-\u9fff]/;
  */
 export function fixMixedScript(raw: string): string {
   const name = raw.trim();
-  if (!(HANGUL.test(name) && LATIN.test(name))) return name;
+  const kana = /[\u3040-\u30ff]/.test(name);
+  if (!((HANGUL.test(name) || kana) && LATIN.test(name))) return name;
   const hangul = name.replace(/[^\uac00-\ud7a3]/g, "");
   const latin = name.replace(/[^a-z]/gi, "").toLowerCase();
   const viaLatin = Object.entries(DISPLAY).find(([, v]) => v.en.replace(/\s+/g, "").endsWith(latin) && latin.length >= 3);
