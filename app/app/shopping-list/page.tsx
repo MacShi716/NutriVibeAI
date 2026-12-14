@@ -19,6 +19,9 @@ import {
   type ShoppingItem,
 } from "@/lib/shopping";
 import { storage } from "@/lib/storage";
+import { addBoughtToPantry } from "@/lib/inventory";
+import { PANTRY_EVENT } from "@/lib/pantry";
+import { todayKey } from "@/lib/dates";
 import type { PantryItem } from "@/lib/types";
 import Basket3D from "@/components/three/Basket3D";
 import { flyToBasket } from "@/components/three/basket";
@@ -33,6 +36,7 @@ export default function ShoppingListPage() {
   const [error, setError] = useState("");
   const [newName, setNewName] = useState("");
   const [newAmount, setNewAmount] = useState("");
+  const [movedNote, setMovedNote] = useState("");
 
   /** What is already on hand: the home ingredient field plus the pantry. */
   function ownedNow(): string[] {
@@ -106,6 +110,20 @@ export default function ShoppingListPage() {
     if (prev && !prev.checked) trackEvent({ type: "shoppingCheck" });
   }
 
+  /** Checked ("bought") items go into the pantry and leave the list. */
+  function moveBoughtToPantry() {
+    const bought = items.filter((i) => i.checked);
+    if (bought.length === 0) return;
+    const nextPantry = addBoughtToPantry(storage.getPantry(), bought, todayKey());
+    storage.savePantry(nextPantry);
+    window.dispatchEvent(new Event(PANTRY_EVENT));
+    const next = items.filter((i) => !i.checked);
+    setItems(next);
+    storage.saveShopping(next);
+    setPantry(nextPantry);
+    setMovedNote(format(t.pantryAdd.added, { n: bought.length }));
+  }
+
   function saveAll() {
     storage.saveShopping(items);
   }
@@ -139,6 +157,11 @@ export default function ShoppingListPage() {
       </div>
 
       {error && <p className="nv-error mb-3">{localizeMessage(error, t)}</p>}
+      {movedNote && (
+        <p className="mb-3 text-sm text-brand-700" role="status" data-testid="shopping-moved-note">
+          {movedNote}
+        </p>
+      )}
 
       <form onSubmit={addManual} className="nv-card mb-4 flex flex-wrap items-center gap-2 p-3" data-testid="shopping-add">
         <input
@@ -186,6 +209,16 @@ export default function ShoppingListPage() {
             </p>
             <Basket3D count={checkedCount} total={items.length} />
           </div>
+          {checkedCount > 0 && (
+            <button
+              type="button"
+              onClick={moveBoughtToPantry}
+              data-testid="shopping-to-pantry"
+              className="nv-btn mb-3 w-full rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-brand-700"
+            >
+              {format(t.pantryAdd.button, { n: checkedCount })}
+            </button>
+          )}
 
           <div className="space-y-4">
             {groups.map((g) => (

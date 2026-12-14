@@ -1,5 +1,6 @@
 import { todayKey } from "./dates";
 import { ensureRecipeIds } from "./recipe-ids";
+import { recordDay, type DailyHistory } from "./trend";
 import type {
   UserConditions,
   GenerateResult,
@@ -22,6 +23,7 @@ const KEY_PROFILE = "nutrivibe:profile";
 const KEY_PANTRY = "nutrivibe:pantry";
 const KEY_WEEKLY = "nutrivibe:weeklyPlan";
 const KEY_DAILY = "nutrivibe:dailyLog";
+const KEY_DAILY_HISTORY = "nutrivibe:dailyHistory";
 const KEY_SUPPLEMENTS = "nutrivibe:supplements";
 const KEY_SUPPLEMENT_LOG = "nutrivibe:supplementLog";
 const KEY_REMINDERS = "nutrivibe:reminders";
@@ -64,6 +66,7 @@ function write(key: string, value: unknown): void {
     // 저장 실패는 무시 (용량 초과 등)
   }
 }
+
 
 export const storage = {
   getConditions(): UserConditions | null {
@@ -159,6 +162,17 @@ export const storage = {
   },
   saveDailyLog(log: DailyLog): void {
     write(KEY_DAILY, log);
+    // Keep per-day totals so the home trend can show the last 7 days.
+    write(KEY_DAILY_HISTORY, recordDay(read<DailyHistory>(KEY_DAILY_HISTORY) ?? {}, log.date, log.entries));
+  },
+  /** Per-day totals for the last 14 days, including today's and the last saved day's log. */
+  getDailyHistory(): DailyHistory {
+    let history = read<DailyHistory>(KEY_DAILY_HISTORY) ?? {};
+    const raw = read<DailyLog>(KEY_DAILY);
+    if (raw && typeof raw.date === "string" && Array.isArray(raw.entries) && raw.entries.length > 0 && !history[raw.date]) {
+      history = recordDay(history, raw.date, raw.entries);
+    }
+    return history;
   },
   getSupplements(): SupplementItem[] {
     const raw = read<SupplementItem[]>(KEY_SUPPLEMENTS);

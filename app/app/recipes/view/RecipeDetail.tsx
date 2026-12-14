@@ -18,6 +18,9 @@ import CalorieFormula from "@/components/CalorieFormula";
 import DishVisual from "@/components/DishVisual";
 import PortionPrompt from "@/components/PortionPrompt";
 import Recipe3D from "@/components/three/Recipe3D";
+import CookDone from "@/components/CookDone";
+import KitchenMode from "@/components/KitchenMode";
+import { PANTRY_EVENT } from "@/lib/pantry";
 import type { Recipe } from "@/lib/types";
 
 export default function RecipeDetailPage() {
@@ -32,6 +35,16 @@ export default function RecipeDetailPage() {
   const [loaded, setLoaded] = useState(false);
   const [askPortion, setAskPortion] = useState(false);
   const [activeStep, setActiveStep] = useState(0);
+  const [kitchen, setKitchen] = useState(false);
+  const [cookOpen, setCookOpen] = useState(false);
+  const [pantryTick, setPantryTick] = useState(0);
+
+  // Usage counts the home ingredient field and the pantry, and follows pantry changes.
+  useEffect(() => {
+    const bump = () => setPantryTick((n) => n + 1);
+    window.addEventListener(PANTRY_EVENT, bump);
+    return () => window.removeEventListener(PANTRY_EVENT, bump);
+  }, []);
 
   useEffect(() => {
     const stored = storage.getLastResult();
@@ -66,8 +79,15 @@ export default function RecipeDetailPage() {
 
   const usage = useMemo(
     () =>
-      recipe ? calcOwnedUsage(recipe.ingredients, ownedRaw) : null,
-    [recipe, ownedRaw]
+      recipe
+        ? calcOwnedUsage(recipe.ingredients, [
+            ownedRaw,
+            storage.getConditions()?.ingredients ?? "",
+            ...storage.getPantry().map((item) => item.name),
+          ])
+        : null,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [recipe, ownedRaw, pantryTick]
   );
 
   const totalCal = useCountUp(recipe ? detail?.totals.calories ?? 0 : 0, 800);
@@ -207,7 +227,7 @@ export default function RecipeDetailPage() {
         </div>
 
         <div className="mt-6">
-          <Recipe3D recipe={recipe} step={activeStep} onStep={setActiveStep} />
+          <Recipe3D recipe={recipe} step={activeStep} onStep={setActiveStep} onKitchen={() => setKitchen(true)} />
         </div>
 
         <h2 className="mt-6 text-base font-bold text-gray-900">{t.detail.ingredients}</h2>
@@ -241,6 +261,14 @@ export default function RecipeDetailPage() {
             </li>
           ))}
         </ol>
+
+        <CookDone
+          recipe={recipe}
+          open={cookOpen}
+          onOpen={() => setCookOpen(true)}
+          onClose={() => setCookOpen(false)}
+          onChanged={() => setPantryTick((n) => n + 1)}
+        />
 
         <h2 className="mt-6 text-base font-bold text-gray-900">
           {t.detail.tableTitle}
@@ -348,6 +376,18 @@ export default function RecipeDetailPage() {
           </Link>
         </div>
       </div>
+      {kitchen && (
+        <KitchenMode
+          steps={recipe.steps}
+          step={activeStep}
+          onStep={setActiveStep}
+          onClose={() => setKitchen(false)}
+          onDone={() => {
+            setKitchen(false);
+            setCookOpen(true);
+          }}
+        />
+      )}
       {askPortion && (
         <PortionPrompt
           items={[{ id: recipe.id, title: recipe.title }]}

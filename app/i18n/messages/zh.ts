@@ -711,4 +711,59 @@ export const zh: Messages = {
     hideToday: "今天先隐藏",
     turnOff: "关闭此提示",
   },
+  cook: {
+    done: "做完了",
+    title: "从库存扣减食材",
+    people: "做了几人份",
+    lead: "按这道菜的每人份用量乘以人份，从食材库存里扣减。确认后才会生效。",
+    colItem: "食材",
+    colBefore: "现在",
+    colAfter: "扣减后",
+    usedUp: "用完",
+    noAmount: "没有记录数量，保持不变",
+    unitMismatch: "单位不同，保持不变",
+    none: "库存里没有这道菜用到的食材。",
+    confirm: "确认扣减",
+    cancel: "取消",
+    deducted: "已从库存扣减 {n} 项。",
+    undo: "撤销",
+    undone: "已撤销。"
+  },
+  kitchen: {
+    open: "厨房模式",
+    close: "退出厨房模式",
+    stepOf: "第 {n} / {total} 步",
+    prev: "上一步",
+    next: "下一步",
+    timer: "开始倒计时 {time}",
+    running: "剩余 {time}",
+    finished: "时间到！",
+    stop: "停止倒计时",
+    speakOn: "朗读：开",
+    speakOff: "朗读：关",
+    noSpeech: "这个浏览器不支持朗读。",
+    wake: "屏幕常亮已开启",
+    done: "做完了"
+  },
+  pantryAdd: {
+    button: "把已买的 {n} 项加入库存",
+    added: "已把 {n} 项加入库存，并从清单移除。"
+  },
+  today: {
+    title: "今日已吃",
+    empty: "今天还没有记录。在菜谱详情页点「加入今天的餐食」后会显示在这里。",
+    meals: "{n} 餐",
+    formula: "合计"
+  },
+  trend: {
+    title: "本周营养趋势",
+    empty: "最近 7 天还没有饮食记录。把菜谱加入今天的餐食后，这里会画出趋势。",
+    kcal: "热量 (kcal)",
+    macros: "蛋白质 · 碳水 · 脂肪 (g)",
+    protein: "蛋白质",
+    carbs: "碳水",
+    fat: "脂肪",
+    avg: "有记录的日子平均 {n} kcal",
+    cta: "去推荐菜谱"
+  },
 };
