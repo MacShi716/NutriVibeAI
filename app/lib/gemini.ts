@@ -1,6 +1,6 @@
 import type { Recipe, UserConditions } from "./types";
 import { splitIngredients } from "./shopping";
-import { estimateNutrition } from "./nutrition";
+import { perServingNutrition, saneRecipePortion } from "./portion";
 import { translateToKorean } from "./alias";
 import { libraryRecipes, localeOf } from "./recipe-library";
 
@@ -121,27 +121,68 @@ function normalizeName(s: string): string {
   return s.replace(/\s+/g, "").toLowerCase();
 }
 
+/**
+ * Names that are the restricted food under another name. 냉면 and 메밀국수 are usually
+ * buckwheat noodles, so they count as 메밀 even when the ingredient line just says "면".
+ */
+const RESTRICTION_SYNONYMS: Record<string, string[]> = {
+  메밀: ["메밀", "모밀", "냉면", "막국수", "소바", "판모밀", "荞麦", "冷面", "冷麺", "soba", "buckwheat", "naengmyeon", "makguksu"],
+  땅콩: ["땅콩", "花生", "peanut"],
+  새우: ["새우", "虾", "shrimp", "prawn"],
+  우유: ["우유", "牛奶", "milk"],
+};
+
+/** Restricted tokens plus their synonyms, normalised for substring checks. */
+export function restrictionTerms(restrictionsRaw: string): string[] {
+  const terms = new Set<string>();
+  for (const token of splitIngredients(restrictionsRaw)) {
+    const ko = normalizeName(translateToKorean(token));
+    if (ko) terms.add(ko);
+    const raw = normalizeName(token);
+    if (raw) terms.add(raw);
+    for (const word of RESTRICTION_SYNONYMS[ko] ?? []) terms.add(normalizeName(word));
+  }
+  return Array.from(terms);
+}
+
+/** Names in the recipe (title or ingredient) that hit a restriction. */
+export function restrictedHits(
+  recipe: Pick<Recipe, "title" | "ingredients">,
+  restrictionsRaw: string
+): string[] {
+  const restricted = splitIngredients(restrictionsRaw).map(translateToKorean);
+  const terms = restrictionTerms(restrictionsRaw);
+  if (terms.length === 0) return [];
+  const hits: string[] = [];
+  for (const ing of recipe.ingredients) {
+    const name = normalizeName(translateToKorean(ing.name));
+    const raw = normalizeName(ing.name);
+    if (!name) continue;
+    const bad =
+      restricted.some((r) => name.includes(r) || r.includes(name)) ||
+      terms.some((term) => name.includes(term) || raw.includes(term));
+    if (bad) hits.push(ing.name);
+  }
+  const title = normalizeName(recipe.title);
+  const titleKo = normalizeName(translateToKorean(recipe.title));
+  if (hits.length === 0 && terms.some((term) => term.length >= 2 && (title.includes(term) || titleKo.includes(term)))) {
+    hits.push(recipe.title);
+  }
+  return hits;
+}
+
 function filterByRestrictions(recipes: Recipe[], restrictionsRaw: string): {
   recipes: Recipe[];
   warnings: string[];
 } {
-  // 중국어 등으로 입력한 제한 재료도 한글 재료명으로 변환하여 대조한다
-  const restricted = splitIngredients(restrictionsRaw).map(translateToKorean);
-  if (restricted.length === 0) return { recipes, warnings: [] };
+  // 중국어 등으로 입력한 제한 재료도 한글 재료명으로 변환하여 대조하고, 요리명도 함께 본다
+  if (splitIngredients(restrictionsRaw).length === 0) return { recipes, warnings: [] };
   const warnings: string[] = [];
   const kept: Recipe[] = [];
   for (const recipe of recipes) {
-    const bad = recipe.ingredients.filter((ing) =>
-      restricted.some(
-        (r) =>
-          normalizeName(translateToKorean(ing.name)).includes(r) ||
-          r.includes(normalizeName(translateToKorean(ing.name)))
-      )
-    );
+    const bad = restrictedHits(recipe, restrictionsRaw);
     if (bad.length > 0) {
-      warnings.push(
-        `${recipe.title}: 제한 재료(${bad.map((b) => b.name).join(", ")})가 포함되어 제외되었습니다.`
-      );
+      warnings.push(`${recipe.title}: 제한 재료(${bad.join(", ")})가 포함되어 제외되었습니다.`);
     } else {
       kept.push(recipe);
     }
@@ -165,10 +206,8 @@ export function finalizeRecipes(recipes: Recipe[], c: UserConditions): {
   warnings: string[];
 } {
   const filtered = filterByRestrictions(recipes, c.restrictions);
-  let next = filtered.recipes.map((recipe) => ({
-    ...recipe,
-    nutrition: estimateNutrition(recipe),
-  }));
+  // Calories come from the ingredients, per person, with a whole-pot sanity check.
+  let next = filtered.recipes.map((recipe) => saneRecipePortion(recipe));
   const warnings = [...filtered.warnings];
   const goal = c.goalCalories;
   if (goal && goal > 0) {
@@ -176,7 +215,7 @@ export function finalizeRecipes(recipes: Recipe[], c: UserConditions): {
       ...recipe,
       nutrition: {
         ...recipe.nutrition,
-        goalPct: Math.round((recipe.nutrition.calories / goal) * 100),
+        goalPct: Math.round((perServingNutrition(recipe).calories / goal) * 100),
       },
     }));
     const high = next.filter((recipe) => (recipe.nutrition.goalPct ?? 0) > 115);
@@ -200,6 +239,6 @@ export function recipesFromLibrary(c: UserConditions): { recipes: Recipe[]; warn
       `입력한 식재료 중 일부(${library.uncovered.join(", ")})를 사용하는 레시피가 내장 라이브러리에 없어 추천에 반영되지 않았습니다. 다른 재료와 함께 시도해 주세요.`
     );
   }
-  return { recipes: library.recipes, warnings };
+  return { recipes: library.recipes.map(saneRecipePortion), warnings };
 }
 

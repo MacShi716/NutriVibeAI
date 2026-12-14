@@ -34,6 +34,25 @@ const DATA: NutritionRow[] = (nutritionData as RawNutritionRow[]).map((row) => (
 /** 내장 영양 참고 데이터에 등록된 총 식재료 수 (도감 진행률 표시용) */
 export const TOTAL_INGREDIENTS = DATA.length;
 
+/**
+ * Staples missing from nutrition-data.json. Used for calorie lookups only, so the
+ * ingredient collection count (TOTAL_INGREDIENTS) does not change.
+ * Values are per 100 g of the dry or raw product, rounded reference figures.
+ */
+const EXTRA_ROWS: NutritionRow[] = [
+  { name: "메밀", caloriesPer: 340, proteinPer: 13, carbsPer: 71, fatPer: 2.5 },
+  { name: "냉면", caloriesPer: 340, proteinPer: 10, carbsPer: 74, fatPer: 1.5 },
+  { name: "국수", caloriesPer: 350, proteinPer: 11, carbsPer: 74, fatPer: 1.3 },
+  { name: "面", caloriesPer: 350, proteinPer: 11, carbsPer: 74, fatPer: 1.3 },
+  { name: "면", caloriesPer: 350, proteinPer: 11, carbsPer: 74, fatPer: 1.3 },
+  { name: "noodle", caloriesPer: 350, proteinPer: 11, carbsPer: 74, fatPer: 1.3 },
+  { name: "고구마", caloriesPer: 86, proteinPer: 1.6, carbsPer: 20, fatPer: 0.1 },
+  { name: "옥수수", caloriesPer: 96, proteinPer: 3.4, carbsPer: 21, fatPer: 1.5 },
+  { name: "양배추", caloriesPer: 25, proteinPer: 1.3, carbsPer: 5.8, fatPer: 0.1 },
+  { name: "가지", caloriesPer: 25, proteinPer: 1, carbsPer: 6, fatPer: 0.2 },
+  { name: "생강", caloriesPer: 80, proteinPer: 1.8, carbsPer: 18, fatPer: 0.8 },
+];
+
 /** 재료명과 사용량 문자열에서 수량(숫자)을 추출한다. */
 function parseIngredient(raw: string): { name: string; grams: number | null } {
   const match = raw.match(/^([^\d]+?)\s*(\d+(?:\.\d+)?)(?:\s*\/\s*(\d+))?\s*(kg|g|ml|l|그램|밀리리터|리터|컵|개|알|모|대|쪽|마리|공기|큰술|작은술|tbsp|tsp|tablespoons?|teaspoons?|ounces?|oz|pounds?|lbs?|cups?|克|千克|毫升|升|个|颗|根|大勺|小勺|汤匙|茶匙)?/i);
@@ -96,7 +115,7 @@ export function lookupNutrition(name: string): NutritionRow | undefined {
   // "소고기(채끝)" -> "소고기", "鸡蛋" / "potato" -> "달걀" / "감자"
   const cleaned = translateToKorean(name.replace(/\([^)]*\)/g, "").replace(/\s+/g, ""));
   const mapped = NAME_SYNONYMS[cleaned] ?? cleaned;
-  const direct = DATA.find((row) => row.name === mapped);
+  const direct = DATA.find((row) => row.name === mapped) ?? EXTRA_ROWS.find((row) => row.name === mapped);
   if (direct) return direct;
   // "다진 마늘", "돼지고기 등심" 처럼 내부 이름을 포함하는 경우: 가장 긴 이름(2자 이상) 우선
   let best: NutritionRow | undefined;
@@ -104,6 +123,10 @@ export function lookupNutrition(name: string): NutritionRow | undefined {
     if (row.name.length >= 2 && mapped.includes(row.name) && (!best || row.name.length > best.name.length)) {
       best = row;
     }
+  }
+  if (best) return best;
+  for (const row of EXTRA_ROWS) {
+    if (mapped.includes(row.name) && (!best || row.name.length > best.name.length)) best = row;
   }
   return best;
 }

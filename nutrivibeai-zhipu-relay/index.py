@@ -101,13 +101,26 @@ SYSTEM_RECIPE = (
 
 SYSTEM_VISION = (
     "당신은 NutriVibe의 식재료 인식 도우미입니다. "
-    "사진에 실제로 보이는 식재료만 한국어 일반 명칭으로 식별하십시오. "
+    "사진에 실제로 보이는 식재료만 요청한 언어의 일반 명칭으로 식별하십시오. "
+    "한 이름 안에서 한글과 영문 등 문자 체계를 섞지 마십시오. "
     "의학적 진단이나 식품 안전 판정을 하지 마십시오. "
     "사용자가 기피 또는 알레르기로 명시한 재료는 목록에 넣지 마십시오. "
     "명시되지 않은 알레르기를 임의로 적용하지 마십시오. "
     '반드시 {"ingredients":["재료명"]} 형식의 JSON만 출력하십시오. '
     '식재료가 없으면 {"ingredients":[]}를 출력하십시오.'
 )
+
+# Ingredient names come back in the app's UI language (zh / en / ko), one script per name.
+VISION_PROMPT = {
+    "ko": "이 사진에 보이는 식재료만 한국어 일반 명칭으로 나열하십시오. 영문을 섞지 마십시오.",
+    "zh": "请只列出这张照片里能看到的食材，用简体中文常用名称（例如 西兰花、胡萝卜、鸡蛋），不要使用韩文或英文。",
+    "en": "List only the food ingredients visible in this photo, using common English names (for example broccoli, carrot, egg). Do not use Korean or Chinese.",
+}
+VISION_AVOID = {
+    "ko": " 다음 기피 및 알레르기 재료는 목록에 넣지 마십시오: {}.",
+    "zh": " 不要列出以下忌口或过敏食材：{}。",
+    "en": " Do not list these avoided or allergy ingredients: {}.",
+}
 
 _hits: dict[str, list[float]] = defaultdict(list)
 # Why the last upstream call on this thread failed (status code or kind only, never a body).
@@ -1182,9 +1195,10 @@ def _handle_vision(data):
         return 400, {"error": "bad_request"}
     mime, b64 = parsed
     restrictions = _clip(data.get("restrictions"), MAX_FIELD["restrictions"])
-    prompt = "이 사진에 보이는 식재료만 한국어 일반 명칭으로 나열하십시오."
+    locale = data.get("locale") if data.get("locale") in LOCALES else "ko"
+    prompt = VISION_PROMPT[locale]
     if restrictions:
-        prompt += f" 다음 기피 및 알레르기 재료는 목록에 넣지 마십시오: {restrictions}."
+        prompt += VISION_AVOID[locale].format(restrictions)
     # Vision must use glm-4v-flash only. Never fall back to a text-only model.
     text, err = _chat(
         [
