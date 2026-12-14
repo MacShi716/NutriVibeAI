@@ -26,6 +26,11 @@ function isOwned(name: string, owned: string[]): boolean {
   return owned.some((o) => sameIngredient(name, o));
 }
 
+/** Tap water is never something to buy. */
+function isTapWater(name: string): boolean {
+  return /^(?:清水|饮用水|热水|温水|开水|凉水|冷水|水|물|찬물|뜨거운물|water|hot water|cold water)$/i.test(name.replace(/\s+/g, " ").trim());
+}
+
 /** Amounts that carry no quantity. They are dropped when a real amount is present. */
 const VAGUE_AMOUNT = /^(?:适量|少许|若干|少量|적당량|약간|조금|to taste|as needed|some|)$/i;
 
@@ -40,7 +45,7 @@ export function buildShoppingList(recipeIngredients: RecipeIngredient[], ownedRa
   for (const ing of recipeIngredients) {
     const names = splitIngredientNames(ing.name);
     for (const name of names) {
-      if (isOwned(name, owned)) continue;
+      if (isOwned(name, owned) || isTapWater(name)) continue;
       out.push({ name, amount: names.length > 1 ? "" : ing.amount.trim(), checked: false });
     }
   }
@@ -80,7 +85,7 @@ export function mergeShoppingItems(items: ShoppingItem[][]): ShoppingItem[] {
 export function normalizeShoppingItems(items: ShoppingItem[]): ShoppingItem[] {
   const cleaned: ShoppingItem[] = [];
   for (const item of items) {
-    const names = splitIngredientNames(item.name);
+    const names = splitIngredientNames(item.name).filter((n) => item.manual || !isTapWater(n));
     if (names.length === 0) continue;
     for (const name of names) cleaned.push({ ...item, name, amount: names.length > 1 ? "" : item.amount });
   }
@@ -129,7 +134,7 @@ const CATEGORY_RULES: { key: string; label: string; words: string[] }[] = [
     key: "sauce",
     label: "장류·조미료",
     words: ["간장", "된장", "고추장", "소금", "설탕", "식용유", "올리브오일", "참기름", "들기름", "후추", "식초", "미림", "굴소스", "케첩", "마요네즈", "고춧가루", "물엿", "맛술",
-      "酱", "油", "盐", "糖", "醋", "料酒", "黄酒", "味精", "鸡精", "胡椒", "花椒", "八角", "桂皮", "香叶", "淀粉", "老干妈", "孜然", "芝麻", "底料", "水",
+      "酱", "油", "盐", "糖", "醋", "料酒", "黄酒", "味精", "鸡精", "胡椒", "花椒", "八角", "桂皮", "香叶", "草果", "陈皮", "干辣椒", "淀粉", "老干妈", "孜然", "芝麻", "底料", "水",
       "sauce", "oil", "salt", "sugar", "vinegar", "pepper", "spice", "paste", "stock", "broth", "seasoning", "honey", "syrup"],
   },
   {

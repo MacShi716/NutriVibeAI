@@ -132,6 +132,11 @@ describe("shopping list (NB-15)", () => {
     assert.equal(cleanIngredientName("2cm 两段葱段"), "葱");
     assert.equal(cleanIngredientName("姜各"), "姜");
     assert.equal(cleanIngredientName("다진 마늘"), "마늘");
+    assert.equal(cleanIngredientName("八角"), "八角");
+    assert.equal(cleanIngredientName("两片姜片"), "姜");
+    assert.equal(buildShoppingList([{ name: "清水", amount: "500ml" }, { name: "香叶", amount: "1片" }], "").map((i) => i.name).join(), "香叶");
+    assert.equal(categorizeItem("香叶").key, "sauce");
+    assert.equal(categorizeItem("八角").key, "sauce");
     const names = buildShoppingList(ings, owned).map((i) => i.name);
     assert.ok(names.includes("葱") && names.includes("姜"));
     assert.equal(names.some((n) => /\d|段|片/.test(n)), false, names.join());

@@ -122,7 +122,7 @@ export function fixMixedScript(raw: string): string {
 
 const CUT_WORDS_ZH = /(段|片|丝|末|丁|块|粒|碎|泥|蓉|条|花|圈|瓣)$/;
 const LEADING_QTY =
-  /^(?:约|大约|약|about\s+)?\s*(?:\d+(?:\.\d+)?|[一二两三四五六七八九十半几]+)\s*(?:cm|mm|g|kg|ml|l|厘米|公分|克|毫升|个|颗|根|段|片|块|勺|大勺|小勺|条|只|把|瓣|개|큰술|작은술|쪽|대|cloves?|slices?|pieces?|tbsp|tsp|cups?)?\s*/i;
+  /^(?:约|大约|약|about\s+)?\s*(?:\d+(?:\.\d+)?\s*(?:cm|mm|g|kg|ml|l|厘米|公分|克|毫升|个|颗|根|段|片|块|勺|大勺|小勺|条|只|把|瓣|개|큰술|작은술|쪽|대|cloves?|slices?|pieces?|tbsp|tsp|cups?)?|[一二两三四五六七八九十半几]+\s*(?:厘米|公分|克|毫升|个|颗|根|段|片|块|勺|大勺|小勺|条|只|把|瓣))\s*/i;
 const PREP_WORDS =
   /^(?:切好的|切碎的|切段的|切片的|新鲜的?|适量的?|少许|다진|채\s*썬|썬|송송\s*썬|chopped|minced|sliced|diced|fresh|grated|crushed)\s*/i;
 const TRAILING_QTY = /\s*\d+(?:\.\d+)?\s*(?:g|kg|ml|l|克|毫升|个|颗|根|片|块|개|큰술|작은술)?$/i;
