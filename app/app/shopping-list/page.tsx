@@ -122,6 +122,7 @@ export default function ShoppingListPage() {
     storage.saveShopping(next);
     setPantry(nextPantry);
     setMovedNote(format(t.pantryAdd.added, { n: bought.length }));
+    trackEvent({ type: "pantryMove", count: bought.length });
   }
 
   function saveAll() {

@@ -9,7 +9,7 @@ import { storage } from "@/lib/storage";
 import type { DailyEntry } from "@/lib/types";
 
 /** Today's eaten calories as a running sum, from the existing portion-confirmed daily log. */
-export default function TodayCalories() {
+export default function TodayCalories({ bare = false }: { bare?: boolean }) {
   const { t } = useUi();
   const [entries, setEntries] = useState<DailyEntry[] | null>(null);
 
@@ -25,11 +25,12 @@ export default function TodayCalories() {
   }, []);
 
   if (entries === null) return null;
+  const Wrap = bare ? "div" : "section";
   const total = entries.reduce((sum, e) => sum + Math.round(e.calories || 0), 0);
   const formula = formatCalorieFormula(caloriePartsOf(entries.map((e) => ({ label: e.title, calories: e.calories }))));
 
   return (
-    <section className="nv-card p-5" data-testid="today-calories">
+    <Wrap className={bare ? undefined : "nv-card p-5"} data-testid="today-calories">
       <div className="flex items-baseline justify-between gap-2">
         <h2 className="text-sm font-bold text-gray-900">{t.today.title}</h2>
         {entries.length > 0 && <span className="text-xs text-gray-500">{format(t.today.meals, { n: entries.length })}</span>}
@@ -44,6 +45,6 @@ export default function TodayCalories() {
           {formula && <p className="mt-1 text-xs text-gray-500" data-testid="today-calories-formula">{formula}</p>}
         </>
       )}
-    </section>
+    </Wrap>
   );
 }

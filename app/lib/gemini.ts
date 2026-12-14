@@ -1,4 +1,5 @@
 import type { Recipe, UserConditions } from "./types";
+import { BUCKWHEAT_SYNONYMS } from "./buckwheat";
 import { splitIngredients } from "./shopping";
 import { perServingNutrition, saneRecipePortion } from "./portion";
 import { translateToKorean } from "./alias";
@@ -126,7 +127,7 @@ function normalizeName(s: string): string {
  * buckwheat noodles, so they count as 메밀 even when the ingredient line just says "면".
  */
 const RESTRICTION_SYNONYMS: Record<string, string[]> = {
-  메밀: ["메밀", "모밀", "냉면", "막국수", "소바", "판모밀", "荞麦", "冷面", "冷麺", "soba", "buckwheat", "naengmyeon", "makguksu"],
+  메밀: [...BUCKWHEAT_SYNONYMS],
   땅콩: ["땅콩", "花生", "peanut"],
   새우: ["새우", "虾", "shrimp", "prawn"],
   우유: ["우유", "牛奶", "milk"],

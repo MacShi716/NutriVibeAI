@@ -122,6 +122,11 @@ export const en: Messages = {
     profile_ok: { title: "Looking after yourself", desc: "Saved a body profile" },
     streak_3: { title: "Steady habit", desc: "Used the app 3 days in a row" },
     roll_3: { title: "Lucky cook", desc: "Spun the meal wheel 3 times" },
+    roll_1: { title: "First spin", desc: "Spun the meal wheel for the first time" },
+    cook_1: { title: "First dish done", desc: "Cooked a dish and took it out of the pantry" },
+    cook_10: { title: "Kitchen regular", desc: "Cooked 10 dishes" },
+    plan_1: { title: "Meal planner", desc: "Made your first weekly plan" },
+    pantry_move_10: { title: "Groceries put away", desc: "Moved 10 bought items into the pantry" },
   },
   missions: {
     m_recipe: "Generate 1 recipe",
@@ -131,6 +136,9 @@ export const en: Messages = {
     m_check: "Check 3 shopping items",
     m_roll: "Spin the wheel once",
     m_profile: "Save my profile",
+    m_cook: "Cook 1 dish",
+    m_plan: "Make a weekly plan",
+    m_pantry: "Put bought items in the pantry",
   },
   errors: {
     servings:
@@ -260,6 +268,10 @@ export const en: Messages = {
     remove: "Remove {name}",
     add: "Add to ingredients on hand",
     addNameOnly: "Add names only",
+    checkHint: "Untick anything that was recognized wrongly. Only ticked items are added.",
+    include: "Add {name}",
+    selected: "{n} selected",
+    noneChecked: "Tick at least one ingredient to add.",
     enterAmounts: "Enter an amount for each recognized ingredient, then add them.",
     amountLabel: "Amount of {name}",
     amountPlaceholder: "Amount (example: 200g)",
@@ -518,6 +530,9 @@ export const en: Messages = {
     modeReplace: "Replaced",
     modeMerge: "Merged",
     invalid: "That is not a valid backup file or sync code.",
+    syncTitle: "Move with a sync code",
+    advanced: "Advanced: file backup",
+    advancedHint: "Export or import a JSON file. It holds the same data as the sync code.",
   },
   game: {
     title: "Playground",
@@ -545,6 +560,8 @@ export const en: Messages = {
     dexTitle: "My ingredient log",
     dexHint: "{have}/{total} · recorded when you generate recipes",
     dexEmpty: "Nothing is logged yet. Generate a recipe on the home page and the ingredients you enter are recorded.",
+    earnTitle: "How to earn points",
+    earnRules: "Cook a dish +{cook} · Make a weekly plan +{plan} · Each bought item put away +{item} (up to +{max}) · Spin +{roll}",
   },
   toast: {
     level: "Reached level {level}!",
@@ -576,6 +593,8 @@ export const en: Messages = {
     suggestSet: "Set meal",
     search: "Search on DiningCode",
     home: "Open DiningCode home",
+    dishLabel: "Search for this dish",
+    buckwheatWarn: "Buckwheat allergy: naengmyeon, buckwheat noodles, makguksu and soba may contain buckwheat.",
     nearby: "Find nearby",
   },
   reminders: {
@@ -659,7 +678,7 @@ export const en: Messages = {
     addNameOnly: "Add the name only",
   },
   three: {
-    title: "3D recipe view",
+    title: "3D preview",
     tabIngredients: "Ingredients in 3D",
     tabSteps: "Steps in 3D",
     dragHint: "Drag sideways to turn it. Tap an ingredient to see its name and amount.",
@@ -752,6 +771,8 @@ export const en: Messages = {
     speakOff: "Read aloud: off",
     noSpeech: "This browser cannot read steps aloud.",
     wake: "Screen kept on",
+    start: "Start cooking in kitchen mode",
+    startHint: "Big step text · timers · read aloud · screen stays on",
     done: "I cooked this"
   },
   pantryAdd: {

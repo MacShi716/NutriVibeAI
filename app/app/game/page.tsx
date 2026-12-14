@@ -12,6 +12,7 @@ import {
   todaysMissions,
   trackEvent,
   xpForLevel,
+  XP_RULES,
   type GameStats,
 } from "@/lib/gamification";
 import { TEMPLATES } from "@/lib/mock";
@@ -108,6 +109,16 @@ export default function GamePage() {
           <span>Lv.{level}</span>
           <span>Lv.{Math.min(level + 1, MAX_LEVEL)}</span>
         </div>
+        <p className="mt-3 text-xs leading-relaxed text-gray-500" data-testid="game-earn">
+          <span className="font-semibold text-gray-700">{t.game.earnTitle}</span>{" "}
+          {format(t.game.earnRules, {
+            cook: XP_RULES.cook,
+            plan: XP_RULES.weeklyPlan,
+            item: XP_RULES.pantryPerItem,
+            max: XP_RULES.pantryMax,
+            roll: XP_RULES.roll,
+          })}
+        </p>
       </div>
 
       <section className="nv-card mb-5 p-5">
@@ -144,6 +155,7 @@ export default function GamePage() {
           <button
             onClick={doRoll}
             disabled={spin}
+            data-testid="game-spin"
             className={`nv-btn flex h-28 w-28 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand-500 to-amber-500 text-4xl font-black text-white shadow-lg transition hover:scale-105 disabled:opacity-70 ${
               spin ? "anim-spin" : ""
             }`}

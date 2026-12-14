@@ -17,6 +17,10 @@ type TodayCounts = {
   checks: number;
   rolls: number;
   profile: boolean;
+  cooks: number;
+  cookedIds: string[];
+  plans: number;
+  pantryMoves: number;
 };
 
 export type GameStats = {
@@ -28,6 +32,9 @@ export type GameStats = {
   shoppingChecks: number;
   profileSaved: boolean;
   rolls: number;
+  totalCooks: number;
+  weeklyPlans: number;
+  pantryMoved: number;
   ingredients: Record<string, number>;
   lastVisitDay: string;
   streak: number;
@@ -42,7 +49,11 @@ type GameEvent =
   | { type: "shoppingCheck" }
   | { type: "profile" }
   | { type: "roll" }
-  | { type: "visit" };
+  | { type: "visit" }
+  // Points from real actions: finishing a dish, making a weekly plan, putting bought items away.
+  | { type: "cook"; recipeId: string }
+  | { type: "weeklyPlan" }
+  | { type: "pantryMove"; count: number };
 
 type AchievementDef = {
   id: string;
@@ -81,6 +92,10 @@ function emptyToday(): TodayCounts {
     checks: 0,
     rolls: 0,
     profile: false,
+    cooks: 0,
+    cookedIds: [],
+    plans: 0,
+    pantryMoves: 0,
   };
 }
 
@@ -94,6 +109,9 @@ function defaultStats(): GameStats {
     shoppingChecks: 0,
     profileSaved: false,
     rolls: 0,
+    totalCooks: 0,
+    weeklyPlans: 0,
+    pantryMoved: 0,
     ingredients: {},
     lastVisitDay: "",
     streak: 0,
@@ -115,7 +133,7 @@ function load(): GameStats {
   try {
     const raw = window.localStorage.getItem(KEY);
     if (!raw) return defaultStats();
-    const s = { ...defaultStats(), ...(JSON.parse(raw) as Partial<GameStats>) };
+    const s = normalizeStats(JSON.parse(raw) as Partial<GameStats>);
     // 날짜가 바뀌면 오늘 카운트/미션 초기화, 방문 스트릭 갱신은 visit 이벤트에서 처리
     if (s.today.date !== todayKey()) {
       s.today = emptyToday();
@@ -125,6 +143,60 @@ function load(): GameStats {
   } catch {
     return defaultStats();
   }
+}
+
+function num(v: unknown): number {
+  return typeof v === "number" && Number.isFinite(v) ? v : 0;
+}
+
+function strings(v: unknown): string[] {
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+}
+
+/**
+ * Fills fields that older saves lack. A save from before a counter existed (for example
+ * `today.rolls`) used to turn that counter into NaN, so the spinner mission and its
+ * achievement could never complete.
+ */
+export function normalizeStats(raw: Partial<GameStats> | null | undefined): GameStats {
+  const base = defaultStats();
+  const r = (raw && typeof raw === "object" ? raw : {}) as Partial<GameStats>;
+  const t = (r.today && typeof r.today === "object" ? r.today : {}) as Partial<TodayCounts>;
+  const m = (r.missions && typeof r.missions === "object" ? r.missions : {}) as Partial<GameStats["missions"]>;
+  return {
+    ...base,
+    ...r,
+    xp: num(r.xp),
+    totalRecipes: num(r.totalRecipes),
+    totalMultiRecipes: num(r.totalMultiRecipes),
+    favorites: num(r.favorites),
+    favoritedIds: strings(r.favoritedIds),
+    shoppingChecks: num(r.shoppingChecks),
+    profileSaved: Boolean(r.profileSaved),
+    rolls: num(r.rolls),
+    totalCooks: num(r.totalCooks),
+    weeklyPlans: num(r.weeklyPlans),
+    pantryMoved: num(r.pantryMoved),
+    ingredients: r.ingredients && typeof r.ingredients === "object" ? r.ingredients : {},
+    lastVisitDay: typeof r.lastVisitDay === "string" ? r.lastVisitDay : "",
+    streak: num(r.streak),
+    achievements: strings(r.achievements),
+    missions: { date: typeof m.date === "string" ? m.date : base.missions.date, done: strings(m.done) },
+    today: {
+      date: typeof t.date === "string" ? t.date : base.today.date,
+      recipes: num(t.recipes),
+      multiRecipes: num(t.multiRecipes),
+      fastRecipes: num(t.fastRecipes),
+      favorites: num(t.favorites),
+      checks: num(t.checks),
+      rolls: num(t.rolls),
+      profile: Boolean(t.profile),
+      cooks: num(t.cooks),
+      cookedIds: strings(t.cookedIds),
+      plans: num(t.plans),
+      pantryMoves: num(t.pantryMoves),
+    },
+  };
 }
 
 function save(s: GameStats): void {
@@ -179,7 +251,12 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: "shop_10", icon: "🛒", title: "쇼핑 마스터", desc: "쇼핑리스트를 10번 체크했다", check: (s) => s.shoppingChecks >= 10 },
   { id: "profile_ok", icon: "💪", title: "건강 챙김", desc: "내 신체 프로필을 저장했다", check: (s) => s.profileSaved },
   { id: "streak_3", icon: "🔥", title: "꾸준함의 힘", desc: "3일 연속 사용했다", check: (s) => s.streak >= 3 },
+  { id: "roll_1", icon: "🍀", title: "첫 룰렛", desc: "오늘 뭐 먹지? 룰렛을 처음 돌렸다", check: (s) => s.rolls >= 1 },
   { id: "roll_3", icon: "🎡", title: "행운의 요리사", desc: "오늘 뭐 먹지? 룰렛을 3번 돌렸다", check: (s) => s.rolls >= 3 },
+  { id: "cook_1", icon: "🍽️", title: "첫 완성", desc: "요리를 다 만들고 보유 식재료에서 뺐다", check: (s) => s.totalCooks >= 1 },
+  { id: "cook_10", icon: "👩‍🍳", title: "부엌 단골", desc: "요리를 10번 완성했다", check: (s) => s.totalCooks >= 10 },
+  { id: "plan_1", icon: "🗓️", title: "식단 설계자", desc: "주간 식단을 처음 만들었다", check: (s) => s.weeklyPlans >= 1 },
+  { id: "pantry_move_10", icon: "📦", title: "장보기 마무리", desc: "구매한 재료 10개를 보유 식재료에 넣었다", check: (s) => s.pantryMoved >= 10 },
 ];
 
 // ---------- 일일 미션 ----------
@@ -192,7 +269,13 @@ const MISSION_POOL: MissionDef[] = [
   { id: "m_check", icon: "🛒", title: "쇼핑리스트 3개 체크", xp: 10, check: (t) => t.checks >= 3 },
   { id: "m_roll", icon: "🎡", title: "룰렛 1번 돌리기", xp: 10, check: (t) => t.rolls >= 1 },
   { id: "m_profile", icon: "💪", title: "내 프로필 저장", xp: 20, check: (t) => t.profile },
+  { id: "m_cook", icon: "🍽️", title: "요리 1번 완성하기", xp: 20, check: (t) => t.cooks >= 1 },
+  { id: "m_plan", icon: "🗓️", title: "주간 식단 만들기", xp: 15, check: (t) => t.plans >= 1 },
+  { id: "m_pantry", icon: "📦", title: "구매한 재료 정리하기", xp: 10, check: (t) => t.pantryMoves >= 1 },
 ];
+
+/** Points per real action, shown on the playground so the rules are visible. */
+export const XP_RULES = { cook: 15, weeklyPlan: 10, pantryPerItem: 2, pantryMax: 10, roll: 5 } as const;
 
 // 날짜 기반으로 오늘의 미션 3개를 결정적으로 뽑는다 (하루 동안 동일)
 export function todaysMissions(): MissionDef[] {
@@ -251,7 +334,32 @@ export function trackEvent(evt: GameEvent): TrackResult {
     case "roll": {
       s.rolls += 1;
       s.today.rolls += 1;
-      xpGained += 5;
+      xpGained += XP_RULES.roll;
+      break;
+    }
+    case "cook": {
+      s.totalCooks += 1;
+      s.today.cooks += 1;
+      // The same dish finished again today (or after an undo) earns no extra points.
+      if (!s.today.cookedIds.includes(evt.recipeId)) {
+        s.today.cookedIds.push(evt.recipeId);
+        xpGained += XP_RULES.cook;
+      }
+      break;
+    }
+    case "weeklyPlan": {
+      s.weeklyPlans += 1;
+      s.today.plans += 1;
+      // Points for the first plan of the day only, so regenerating is not a points farm.
+      if (s.today.plans === 1) xpGained += XP_RULES.weeklyPlan;
+      break;
+    }
+    case "pantryMove": {
+      const n = Math.max(0, Math.floor(num(evt.count)));
+      if (n === 0) break;
+      s.pantryMoved += n;
+      s.today.pantryMoves += 1;
+      xpGained += Math.min(XP_RULES.pantryMax, n * XP_RULES.pantryPerItem);
       break;
     }
     case "visit": {

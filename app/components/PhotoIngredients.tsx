@@ -32,7 +32,9 @@ export default function PhotoIngredients({
   onAdd: (items: { name: string; amount: string }[]) => void;
 }) {
   const { t, locale } = useUi();
-  const [items, setItems] = useState<{ name: string; amount: string }[]>([]);
+  // Recognition can name things that are not in the photo, so every result is a checklist row
+  // (ticked by default) and only ticked rows are added.
+  const [items, setItems] = useState<{ name: string; amount: string; checked: boolean }[]>([]);
   const [demo, setDemo] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -64,7 +66,7 @@ export default function PhotoIngredients({
       }
       // Show names in the UI language and repair mixed spellings such as "브로ccoli".
       const names = localizeIngredientNames(data.ingredients, locale);
-      setItems(names.map((name) => ({ name, amount: "" })));
+      setItems(names.map((name) => ({ name, amount: "", checked: true })));
       setDemo(Boolean(data.demo));
       if (names.length === 0) setError(ko.errors.photoNone);
     } catch {
@@ -74,12 +76,22 @@ export default function PhotoIngredients({
     }
   }
 
+  function toggleItem(index: number) {
+    setError("");
+    setItems((prev) => prev.map((item, i) => (i === index ? { ...item, checked: !item.checked } : item)));
+  }
+
   function updateItem(index: number, field: "name" | "amount", value: string) {
     setItems((prev) => prev.map((item, i) => (i === index ? { ...item, [field]: value } : item)));
   }
 
   function commit(allowEmptyAmount: boolean) {
+    if (!items.some((item) => item.checked)) {
+      setError(t.photo.noneChecked);
+      return;
+    }
     const next = items
+      .filter((item) => item.checked)
       .map((item) => ({
         name: localizeIngredientName(item.name.replace(/[,，、]/g, " "), locale).trim(),
         amount: item.amount.trim(),
@@ -144,13 +156,28 @@ export default function PhotoIngredients({
       {error && <p className="mt-2 text-xs text-red-600">{localizeMessage(error, t)}</p>}
       {items.length > 0 && (
         <div className="mt-2">
-          <p className="mb-2 text-xs text-gray-500">{t.photo.enterAmounts}</p>
+          <p className="mb-1 text-xs text-gray-500" data-testid="photo-check-hint">{t.photo.checkHint}</p>
+          <p className="mb-2 text-xs text-gray-500">
+            {t.photo.enterAmounts}{" "}
+            <span className="font-semibold text-brand-700" data-testid="photo-selected">
+              {format(t.photo.selected, { n: items.filter((item) => item.checked).length })}
+            </span>
+          </p>
           <div className="space-y-2">
             {items.map((item, index) => (
               <div
                 key={`chip-${index}`}
-                className="nv-inset flex flex-wrap items-center gap-2 px-2 py-2 text-xs text-gray-700"
+                className={`nv-inset flex flex-wrap items-center gap-2 px-2 py-2 text-xs text-gray-700 ${item.checked ? "" : "opacity-50"}`}
+                data-testid="photo-row"
               >
+                <input
+                  type="checkbox"
+                  checked={item.checked}
+                  onChange={() => toggleItem(index)}
+                  aria-label={format(t.photo.include, { name: item.name || t.photo.ingredient })}
+                  data-testid="photo-check"
+                  className="h-4 w-4 accent-brand-600"
+                />
                 <input
                   aria-label={format(t.photo.recognized, { n: index + 1 })}
                   value={item.name}

@@ -145,6 +145,11 @@ export const ko = {
     profile_ok: { title: "건강 챙김", desc: "내 신체 프로필을 저장했다" },
     streak_3: { title: "꾸준함의 힘", desc: "3일 연속 사용했다" },
     roll_3: { title: "행운의 요리사", desc: "오늘 뭐 먹지? 룰렛을 3번 돌렸다" },
+    roll_1: { title: "첫 룰렛", desc: "오늘 뭐 먹지? 룰렛을 처음 돌렸습니다" },
+    cook_1: { title: "첫 완성", desc: "요리를 다 만들고 보유 식재료에서 뺐습니다" },
+    cook_10: { title: "부엌 단골", desc: "요리를 10번 완성했습니다" },
+    plan_1: { title: "식단 설계자", desc: "주간 식단을 처음 만들었습니다" },
+    pantry_move_10: { title: "장보기 마무리", desc: "구매한 재료 10개를 보유 식재료에 넣었습니다" },
   },
   missions: {
     m_recipe: "레시피 1회 생성하기",
@@ -154,6 +159,9 @@ export const ko = {
     m_check: "쇼핑리스트 3개 체크",
     m_roll: "룰렛 1번 돌리기",
     m_profile: "내 프로필 저장",
+    m_cook: "요리 1번 완성하기",
+    m_plan: "주간 식단 만들기",
+    m_pantry: "구매한 재료 정리하기",
   },
   errors: {
     servings: SERVINGS_ERROR,
@@ -282,6 +290,10 @@ export const ko = {
     remove: "{name} 삭제",
     add: "보유 식재료에 추가",
     addNameOnly: "이름만 추가",
+    checkHint: "잘못 인식된 재료는 체크를 해제해 주세요. 체크한 재료만 추가됩니다.",
+    include: "{name} 추가하기",
+    selected: "{n}개 선택됨",
+    noneChecked: "추가할 재료를 하나 이상 체크해 주세요.",
     enterAmounts: "인식된 식재료의 양을 입력한 뒤 추가해 주세요.",
     amountLabel: "{name}의 양",
     amountPlaceholder: "양 (예: 200g)",
@@ -540,6 +552,9 @@ export const ko = {
     modeReplace: "교체",
     modeMerge: "병합",
     invalid: "올바른 백업 파일 또는 동기화 코드가 아닙니다.",
+    syncTitle: "동기화 코드로 옮기기",
+    advanced: "고급: 파일로 백업",
+    advancedHint: "JSON 파일로 내보내거나 가져옵니다. 동기화 코드와 같은 데이터를 담습니다.",
   },
   game: {
     title: "놀이터 · 재미 요소",
@@ -567,6 +582,8 @@ export const ko = {
     dexTitle: "내 식재료 도감",
     dexHint: "{have}/{total}종 · 레시피 생성 시 자동 기록",
     dexEmpty: "아직 모은 식재료가 없습니다. 홈에서 레시피를 생성하면 입력한 식재료가 도감에 기록됩니다.",
+    earnTitle: "포인트 얻는 방법",
+    earnRules: "요리 완성 +{cook} · 주간 식단 만들기 +{plan} · 구매한 재료 정리 1개당 +{item}(최대 +{max}) · 룰렛 +{roll}",
   },
   toast: {
     level: "레벨 {level} 달성!",
@@ -598,6 +615,8 @@ export const ko = {
     suggestSet: "백반",
     search: "다이닝코드에서 검색",
     home: "다이닝코드 홈 열기",
+    dishLabel: "지금 요리로 찾기",
+    buckwheatWarn: "메밀 알레르기 주의: 냉면·메밀국수·막국수·소바는 메밀이 들어갈 수 있습니다.",
     nearby: "내 근처 찾기",
   },
   reminders: {
@@ -681,7 +700,7 @@ export const ko = {
     addNameOnly: "이름만 추가",
   },
   three: {
-    title: "3D 레시피 보기",
+    title: "3D 미리보기",
     tabIngredients: "재료 3D",
     tabSteps: "조리 단계 3D",
     dragHint: "좌우로 드래그하면 돌려 볼 수 있습니다. 재료를 누르면 이름과 양이 표시됩니다.",
@@ -774,6 +793,8 @@ export const ko = {
     speakOff: "읽어 주기 꺼짐",
     noSpeech: "이 브라우저는 음성 읽기를 지원하지 않습니다.",
     wake: "화면 꺼짐 방지 사용 중",
+    start: "주방 모드로 요리 시작",
+    startHint: "큰 글씨 단계 · 타이머 · 읽어 주기 · 화면 켜짐 유지",
     done: "다 만들었습니다"
   },
   pantryAdd: {
