@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import json
+import os
 import unittest
 from unittest import mock
 
@@ -490,7 +491,9 @@ class MealPlanLocaleTests(PlanSwapBase):
         self.assertEqual(status, 200)
         # three tries in the first wave, then the top-up round asks once more (no retry there)
         self.assertEqual(counts[(self.START, "breakfast")], 4)
-        self.assertEqual([c.args[0] for c in index.time.sleep.call_args_list][:2], [2.0, 4.0])
+        pauses = [c.args[0] for c in index.time.sleep.call_args_list][:2]
+        self.assertTrue(2.0 <= pauses[0] <= 2.0 + index.BACKOFF_JITTER_S, pauses)
+        self.assertTrue(4.0 <= pauses[1] <= 4.0 + index.BACKOFF_JITTER_S, pauses)
 
     def test_all_chunks_run_together_up_to_the_worker_limit(self):
         import threading
@@ -671,7 +674,8 @@ class MealPlanLocaleTests(PlanSwapBase):
         self.assertEqual(status, 200)
         self.assertEqual(len(calls), -(-21 // index.PLAN_CHUNK) + 1)
         self.assertEqual(len(json.loads(data["text"])["days"]), 7)
-        index.time.sleep.assert_called_with(2.0)
+        pause = index.time.sleep.call_args.args[0]
+        self.assertTrue(2.0 <= pause <= 2.0 + index.BACKOFF_JITTER_S, pause)
 
     def test_calls_stop_at_the_deadline_and_the_plan_still_answers(self):
         clock = {"t": 0.0}
@@ -834,7 +838,8 @@ class SwapLocaleTests(PlanSwapBase):
         with mock.patch("builtins.print") as printed:
             status, _, calls = self.run_chat(body, self.responder_ok("zh"))
         self.assertEqual(status, 502)
-        self.assertEqual(len(calls), index.SWAP_CANDIDATES + 1)
+        # every dish already on the plan: two more one-dish rounds with the "less obvious" prompt
+        self.assertEqual(len(calls), index.SWAP_CANDIDATES + 2)
         self.assertIn("reason=repeat", " ".join(str(c.args[0]) for c in printed.call_args_list))
 
     def test_unparseable_answer_is_retried_then_succeeds(self):
@@ -943,9 +948,50 @@ class SwapCandidateTests(PlanSwapBase):
         clock = iter([0.0, 0.0])
         with mock.patch("index.time.monotonic", side_effect=lambda: next(clock, 30.0)):
             _, _, calls = self.run_chat(self.swap_body("zh", avoidTitles=["牛肉炒青菜 1"]), self.responder_ok("zh"))
-        self.assertEqual(len(calls), index.SWAP_CANDIDATES + 1)
+        self.assertEqual(len(calls), index.SWAP_CANDIDATES + 2)
         self.assertEqual(calls[0]["kwargs"].get("timeout"), index.SWAP_TIMEOUT)
         self.assertLessEqual(calls[-1]["kwargs"].get("timeout"), index.SWAP_DEADLINE_S - 30)
+
+
+class UpstreamBusyTests(unittest.TestCase):
+    def test_429_on_the_main_model_tries_the_fallback_model(self):
+        import io
+        import urllib.error
+
+        seen = []
+
+        def fake_urlopen(req, timeout=None):
+            model = json.loads(req.data.decode("utf-8"))["model"]
+            seen.append(model)
+            if model == index.TEXT_MODEL:
+                raise urllib.error.HTTPError(req.full_url, 429, "busy", {}, io.BytesIO(b""))
+            body = json.dumps({"choices": [{"message": {"content": "ok"}}]}).encode("utf-8")
+            resp = mock.MagicMock()
+            resp.__enter__.return_value.read.return_value = body
+            return resp
+
+        with mock.patch.dict(os.environ, {"ZHIPU_API_KEY": "test"}), mock.patch("index.urllib.request.urlopen", fake_urlopen):
+            text, err = index._chat([{"role": "user", "content": "x"}], index._text_models(), 10, 0.1)
+        self.assertEqual((text, err), ("ok", None))
+        self.assertEqual(seen, [index.TEXT_MODEL, index.TEXT_FALLBACK])
+
+    def test_both_models_busy_reports_http_429(self):
+        import io
+        import urllib.error
+
+        def fake_urlopen(req, timeout=None):
+            raise urllib.error.HTTPError(req.full_url, 429, "busy", {}, io.BytesIO(b""))
+
+        with mock.patch.dict(os.environ, {"ZHIPU_API_KEY": "test"}), mock.patch("index.urllib.request.urlopen", fake_urlopen):
+            index._detail.value = ""
+            text, err = index._chat([{"role": "user", "content": "x"}], index._text_models(), 10, 0.1)
+        self.assertEqual(text, None)
+        self.assertEqual(index._detail.value, "http_429")
+
+    def test_backoff_grows_and_has_bounded_jitter(self):
+        for tries in (1, 2, 3):
+            pause = index._backoff(tries)
+            self.assertTrue(2.0 * tries <= pause <= 2.0 * tries + index.BACKOFF_JITTER_S)
 
 
 ALT_MARK = {"ko": "덜 뻔한", "zh": "不那么常见", "en": "less obvious"}

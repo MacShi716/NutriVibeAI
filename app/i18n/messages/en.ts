@@ -141,6 +141,7 @@ export const en: Messages = {
     m_pantry: "Put bought items in the pantry",
   },
   errors: {
+    needIngredients: "Please enter at least one ingredient you have.",
     servings:
       "Enter the number of people as a whole number from 1 to 12. For a larger batch, generate a 12-serving plan first and then scale it up.",
     badBody: "The request body is not valid.",
@@ -314,6 +315,8 @@ export const en: Messages = {
   },
   recipes: {
     empty: "No recipes have been generated yet.",
+    otherLanguage: "Your last recipes were made in another language. You can get them again in this language with the same conditions.",
+    regenerateInLanguage: "Recommend again in this language",
     title: "Recommended recipes",
     edit: "Edit conditions",
     demo: "These came from the built-in everyday English recipes. No online AI was called.",

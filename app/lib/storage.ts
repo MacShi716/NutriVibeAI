@@ -1,6 +1,15 @@
 import { todayKey } from "./dates";
 import { ensureRecipeIds } from "./recipe-ids";
 import { recordDay, type DailyHistory } from "./trend";
+import {
+  normalizeConditions,
+  normalizeDailyEntries,
+  normalizeLastResult,
+  normalizePantry,
+  normalizeRecipes,
+  normalizeShopping,
+  normalizeWeeklyPlan,
+} from "./stored-shape";
 import type {
   UserConditions,
   GenerateResult,
@@ -70,7 +79,7 @@ function write(key: string, value: unknown): void {
 
 export const storage = {
   getConditions(): UserConditions | null {
-    return read<UserConditions>(KEY_CONDITIONS);
+    return normalizeConditions(read<unknown>(KEY_CONDITIONS));
   },
   saveConditions(c: UserConditions): void {
     if (unchanged(KEY_CONDITIONS, c)) return;
@@ -78,7 +87,7 @@ export const storage = {
     notify(CONDITIONS_EVENT);
   },
   getLastResult(): GenerateResult | null {
-    const saved = read<GenerateResult>(KEY_LAST_RESULT);
+    const saved = normalizeLastResult(read<unknown>(KEY_LAST_RESULT));
     if (!saved || !Array.isArray(saved.recipes)) return saved;
     // Older AI results were saved without ids. Repair them once, in place, so links and favorites work.
     if (saved.recipes.some((r) => typeof r.id !== "string" || !r.id || r.id === "undefined")) {
@@ -103,7 +112,7 @@ export const storage = {
     window.localStorage.removeItem(KEY_SHOPPING);
   },
   getFavorites(): Recipe[] {
-    return read<Recipe[]>(KEY_FAVORITES) ?? [];
+    return normalizeRecipes(read<unknown>(KEY_FAVORITES));
   },
   isFavorite(id: string): boolean {
     return this.getFavorites().some((r) => r.id === id);
@@ -120,10 +129,11 @@ export const storage = {
     return favs;
   },
   getHistory(): HistoryEntry[] {
-    return read<HistoryEntry[]>(KEY_HISTORY) ?? [];
+    const raw = read<unknown>(KEY_HISTORY);
+    return Array.isArray(raw) ? raw.filter((h): h is HistoryEntry => typeof h === "object" && h !== null && typeof h.title === "string") : [];
   },
   getShopping(): ShoppingStored {
-    return read<ShoppingStored>(KEY_SHOPPING) ?? { items: [], updatedAt: null };
+    return normalizeShopping(read<unknown>(KEY_SHOPPING));
   },
   saveShopping(items: { name: string; amount: string; checked: boolean }[]): void {
     write(KEY_SHOPPING, { items, updatedAt: new Date().toISOString() });
@@ -141,13 +151,13 @@ export const storage = {
     notify(PROFILE_EVENT);
   },
   getPantry(): PantryItem[] {
-    return read<PantryItem[]>(KEY_PANTRY) ?? [];
+    return normalizePantry(read<unknown>(KEY_PANTRY));
   },
   savePantry(items: PantryItem[]): void {
     write(KEY_PANTRY, items);
   },
   getWeeklyPlan(): WeeklyPlan | null {
-    return read<WeeklyPlan>(KEY_WEEKLY);
+    return normalizeWeeklyPlan(read<unknown>(KEY_WEEKLY));
   },
   saveWeeklyPlan(plan: WeeklyPlan): void {
     write(KEY_WEEKLY, plan);
@@ -158,7 +168,7 @@ export const storage = {
     if (!raw || raw.date !== today || !Array.isArray(raw.entries)) {
       return { date: today, entries: [] };
     }
-    return raw;
+    return { date: raw.date, entries: normalizeDailyEntries(raw.entries) };
   },
   saveDailyLog(log: DailyLog): void {
     write(KEY_DAILY, log);
@@ -167,10 +177,11 @@ export const storage = {
   },
   /** Per-day totals for the last 14 days, including today's and the last saved day's log. */
   getDailyHistory(): DailyHistory {
-    let history = read<DailyHistory>(KEY_DAILY_HISTORY) ?? {};
+    const stored = read<unknown>(KEY_DAILY_HISTORY);
+    let history: DailyHistory = typeof stored === "object" && stored !== null && !Array.isArray(stored) ? (stored as DailyHistory) : {};
     const raw = read<DailyLog>(KEY_DAILY);
     if (raw && typeof raw.date === "string" && Array.isArray(raw.entries) && raw.entries.length > 0 && !history[raw.date]) {
-      history = recordDay(history, raw.date, raw.entries);
+      history = recordDay(history, raw.date, normalizeDailyEntries(raw.entries));
     }
     return history;
   },

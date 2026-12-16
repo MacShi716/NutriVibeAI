@@ -83,6 +83,11 @@ export default function HomePage() {
     setMounted(true);
   }, []);
 
+  // The result page is fetched ahead, so the built-in fallback still opens it when the network drops.
+  useEffect(() => {
+    router.prefetch("/recipes");
+  }, [router]);
+
   useEffect(() => {
     const onConditions = () => {
       const saved = storage.getConditions();
@@ -161,6 +166,10 @@ export default function HomePage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
+    if (splitIngredients(form.ingredients).length === 0) {
+      setError(ko.errors.needIngredients);
+      return;
+    }
     if (!isValidServings(form.servings)) {
       setError(ko.errors.servings);
       return;
