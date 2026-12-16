@@ -140,6 +140,7 @@ export const zh: Messages = {
     m_pantry: "把买到的食材放进库存",
   },
   errors: {
+    needIngredients: "请至少填写一种手头的食材。",
     servings: "请将用餐人数输入为 1 到 12 之间的整数。大量烹调时，请先按 12 人份生成，再按倍数增加。",
     badBody: "请求内容不正确。",
     cookRange: "烹饪时间须在 5 到 180 分钟之间。",
@@ -308,6 +309,8 @@ export const zh: Messages = {
   },
   recipes: {
     empty: "还没有生成菜谱。",
+    otherLanguage: "上次的推荐是用其他语言生成的。可以用同样的条件按当前语言重新推荐。",
+    regenerateInLanguage: "用当前语言重新推荐",
     title: "推荐菜谱",
     edit: "重新填写条件",
     demo: "已用内置中文家常菜谱库推荐。这不是调用在线 AI 的结果。",

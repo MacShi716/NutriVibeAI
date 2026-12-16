@@ -71,6 +71,12 @@ function CalorieBar({
   );
 }
 
+/** A very long owned list (hundreds of items) is cut to the first few with "…" so the header stays readable. */
+function shortList(raw: string, max = 12): string {
+  const names = splitIngredients(raw);
+  return names.length > max ? names.slice(0, max).join(", ") + " …" : names.join(", ");
+}
+
 export default function RecipesPage() {
   const { t, locale } = useUi();
   const [result, setResult] = useState<GenerateResult | null>(null);
@@ -78,6 +84,7 @@ export default function RecipesPage() {
   const [logged, setLogged] = useState<Record<string, boolean>>({});
   const [pending, setPending] = useState<Recipe | null>(null);
   const [error, setError] = useState("");
+  const [otherLocaleSaved, setOtherLocaleSaved] = useState<GenerateResult | null>(null);
 
   useEffect(() => {
     const saved = storage.getLastResult();
@@ -86,6 +93,7 @@ export default function RecipesPage() {
     // Relay answers can be Korean even when the UI is zh/en; show library picks instead.
     const next = savedForLocale ? alignResultLanguage(savedForLocale, locale) : null;
     setResult(next);
+    setOtherLocaleSaved(saved && !savedForLocale && saved.recipes.length ? saved : null);
     if (next) {
       const flags: Record<string, boolean> = {};
       next.recipes.forEach((recipe) => {
@@ -117,15 +125,17 @@ export default function RecipesPage() {
   }
 
   async function regenerate() {
-    if (!result || regenerating) return;
+    const base = result ?? otherLocaleSaved;
+    if (!base || regenerating) return;
     setRegenerating(true);
     setError("");
     try {
-      const outcome = await requestRecipes(result.conditions, { fresh: true });
+      const outcome = await requestRecipes(base.conditions, { fresh: !!result });
       if (!outcome.ok) throw new Error(outcome.error);
       const next = outcome.result;
       storage.saveLastResult(next);
       setResult(next);
+      setOtherLocaleSaved(null);
     } catch {
       setError(ko.errors.regenerateFailed);
     } finally {
@@ -149,7 +159,25 @@ export default function RecipesPage() {
   if (!result) {
     return (
       <div className="anim-fade-up nv-card nv-empty mx-auto max-w-2xl p-10">
-        <p className="text-gray-600">{t.recipes.empty}</p>
+        <p className="text-gray-600">
+          {otherLocaleSaved ? t.recipes.otherLanguage : t.recipes.empty}
+        </p>
+        {otherLocaleSaved ? (
+          <button
+            type="button"
+            onClick={regenerate}
+            disabled={regenerating}
+            data-testid="regenerate-locale"
+            className="nv-btn mt-4 mr-2 inline-block rounded-lg bg-brand-600 px-4 py-2 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-60"
+          >
+            {regenerating ? t.common.generating : t.recipes.regenerateInLanguage}
+          </button>
+        ) : null}
+        {error ? (
+          <p role="alert" className="mt-3 text-sm text-red-700">
+            {error}
+          </p>
+        ) : null}
         <Link
           href="/"
           className="nv-btn mt-4 inline-block rounded-lg bg-brand-600 px-4 py-2 text-sm font-bold text-white hover:bg-brand-700"
@@ -160,7 +188,7 @@ export default function RecipesPage() {
     );
   }
 
-  const owned = result.conditions.ingredients || t.common.none;
+  const owned = shortList(result.conditions.ingredients) || t.common.none;
   const searchList = result.conditions.ingredients || t.recipes.searchIngredient;
   const allIngredients = result.recipes.flatMap((r) => r.ingredients);
   const matchedOwned = splitIngredients(result.conditions.ingredients).filter(

@@ -67,18 +67,27 @@ export default function KitchenMode({
     let lock: WakeLockLike | null = null;
     let cancelled = false;
     const nav = navigator as Navigator & { wakeLock?: { request: (type: "screen") => Promise<WakeLockLike> } };
-    nav.wakeLock
-      ?.request("screen")
-      .then((l) => {
-        if (cancelled) void l.release();
-        else {
-          lock = l;
-          setWake(true);
-        }
-      })
-      .catch(() => setWake(false));
+    const acquire = () => {
+      nav.wakeLock
+        ?.request("screen")
+        .then((l) => {
+          if (cancelled) void l.release();
+          else {
+            lock = l;
+            setWake(true);
+          }
+        })
+        .catch(() => setWake(false));
+    };
+    // The browser drops the lock when the screen locks or the tab is hidden; take it again on return.
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && !cancelled) acquire();
+    };
+    acquire();
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       cancelled = true;
+      document.removeEventListener("visibilitychange", onVisible);
       if (lock) void lock.release().catch(() => undefined);
     };
   }, []);

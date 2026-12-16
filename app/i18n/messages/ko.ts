@@ -164,6 +164,7 @@ export const ko = {
     m_pantry: "구매한 재료 정리하기",
   },
   errors: {
+    needIngredients: "보유 식재료를 한 가지 이상 입력해 주세요.",
     servings: SERVINGS_ERROR,
     badBody: "잘못된 요청 본문입니다.",
     cookRange: "조리 시간은 5~180분 사이여야 합니다.",
@@ -336,6 +337,8 @@ export const ko = {
   },
   recipes: {
     empty: "아직 생성된 레시피가 없습니다.",
+    otherLanguage: "지난 추천은 다른 언어로 만들어졌습니다. 같은 조건으로 현재 언어로 다시 추천할 수 있습니다.",
+    regenerateInLanguage: "현재 언어로 다시 추천",
     title: "추천 레시피",
     edit: "조건 다시 입력",
     demo: "내장된 한국 가정식 레시피로 추천했습니다. 온라인 AI를 호출하지 않은 결과입니다.",

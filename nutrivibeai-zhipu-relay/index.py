@@ -11,6 +11,7 @@ import base64
 import concurrent.futures
 import json
 import os
+import random
 import re
 import socket
 import threading
@@ -75,6 +76,10 @@ RETRY_BUDGET_S = 40
 TOPUP_START_BEFORE_S = 50
 TOPUP_TIMEOUT = 35
 RETRY_REASONS = ("parse", "language", "repeat", "http_429")
+# Parallel calls that hit a 429 together must not all come back at the same moment.
+BACKOFF_JITTER_S = 1.5
+# A swap may take a third round when the upstream was only busy (429) or every dish was already on the plan.
+SWAP_BUSY_ROUNDS = 3
 
 RATE_LIMIT = 12
 RATE_WINDOW_S = 60
@@ -445,6 +450,7 @@ def _chat(messages, models, max_tokens, temperature, timeout=UPSTREAM_TIMEOUT, r
     if not key:
         return None, "not_configured"
     last_err = "upstream"
+    rate_limited = False
     for model in models:
         payload = {
             "model": model,
@@ -467,10 +473,11 @@ def _chat(messages, models, max_tokens, temperature, timeout=UPSTREAM_TIMEOUT, r
         except urllib.error.HTTPError as err:
             status = getattr(err, "code", 0)
             _detail.value = "http_%s" % status
-            # Do not retry rate limits; do not read or forward the body.
-            if status == 429:
-                return None, "upstream"
+            # Do not read or forward the body. A 429 on one model is often not a 429 on the
+            # other one, so the fallback model is tried once; if it is busy too, the caller backs off.
             last_err = "upstream"
+            if status == 429:
+                rate_limited = True
             continue
         except (socket.timeout, TimeoutError):
             _detail.value = "timeout"
@@ -500,7 +507,14 @@ def _chat(messages, models, max_tokens, temperature, timeout=UPSTREAM_TIMEOUT, r
         if text:
             return text, None
         last_err = "upstream"
+    if rate_limited:
+        _detail.value = "http_429"
     return None, last_err
+
+
+def _backoff(tries):
+    """Pause before retry number tries (1, 2, ...) after a 429: 2 s, 4 s, ... plus a little jitter."""
+    return 2.0 * tries + random.uniform(0, BACKOFF_JITTER_S)
 
 
 def _text_models():
@@ -681,7 +695,7 @@ def _with_retry(attempt):
     while result[1] and time.monotonic() - started < RETRY_BUDGET_S:
         reason = result[2]
         if reason == "http_429" and tries < 3:
-            time.sleep(2.0 * tries)
+            time.sleep(_backoff(tries))
         elif reason in RETRY_REASONS and reason != "http_429" and tries < 2:
             pass
         else:
@@ -1084,7 +1098,10 @@ def _swap_with_deadline(conditions, slot, avoid, locale):
     started = time.monotonic()
     avoid = list(avoid)
     err, why = "upstream", "deadline"
-    for round_no in range(SWAP_MAX_ROUNDS):
+    rounds = SWAP_MAX_ROUNDS
+    round_no = -1
+    while round_no + 1 < rounds:
+        round_no += 1
         remaining = SWAP_DEADLINE_S - (time.monotonic() - started)
         if round_no and remaining < SWAP_MIN_CALL_S:
             break
@@ -1093,7 +1110,9 @@ def _swap_with_deadline(conditions, slot, avoid, locale):
         reasons = []
         pool = concurrent.futures.ThreadPoolExecutor(max_workers=count)
         try:
-            futures = [pool.submit(_swap_call, conditions, slot, list(avoid), locale, v, wait) for v in range(count)]
+            # Later rounds ask for the "less obvious dish" variant, which repeats the plan less often.
+            variants = list(range(count)) if round_no == 0 else [1]
+            futures = [pool.submit(_swap_call, conditions, slot, list(avoid), locale, v, wait) for v in variants]
             try:
                 for future in concurrent.futures.as_completed(futures, timeout=wait + 2):
                     recipe, f_err, f_why, repeated = future.result()
@@ -1114,8 +1133,13 @@ def _swap_with_deadline(conditions, slot, avoid, locale):
         why = "repeat" if "repeat" in whys else (whys[-1] if whys else "timeout")
         if not any(w in RETRY_REASONS for w in whys):
             break
+        if all(w in ("http_429", "repeat") for w in whys):
+            rounds = SWAP_BUSY_ROUNDS
         if "http_429" in whys and all(w not in RETRY_REASONS or w == "http_429" for w in whys):
-            time.sleep(2.0)
+            pause = _backoff(round_no + 1)
+            if SWAP_DEADLINE_S - (time.monotonic() - started) - pause < SWAP_MIN_CALL_S:
+                break
+            time.sleep(pause)
     return None, err, why
 
 

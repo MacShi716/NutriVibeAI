@@ -3940,7 +3940,6 @@ html[data-theme="dark"] .nv-page input[type="time"] {
   color: var(--nv-muted);
   font-size: 0.6875rem;
   font-weight: 400;
-  opacity: 0.85;
 }
 .nv-pantry__toggle {
   min-height: 44px;

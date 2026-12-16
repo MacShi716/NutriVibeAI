@@ -173,8 +173,9 @@ export default function ProfilePage() {
             />
           </div>
           <div>
-            <label className={labelCls}>{t.profile.gender}</label>
+            <label className={labelCls} htmlFor="profile-gender">{t.profile.gender}</label>
             <select
+              id="profile-gender"
               value={form.gender ?? ""}
               onChange={(e) =>
                 setForm({
@@ -190,8 +191,9 @@ export default function ProfilePage() {
             </select>
           </div>
           <div>
-            <label className={labelCls}>{t.profile.activity}</label>
+            <label className={labelCls} htmlFor="profile-activity">{t.profile.activity}</label>
             <select
+              id="profile-activity"
               value={form.activityLevel ?? ""}
               onChange={(e) =>
                 setForm({
