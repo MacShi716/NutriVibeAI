@@ -999,3 +999,18 @@ ALT_MARK = {"ko": "덜 뻔한", "zh": "不那么常见", "en": "less obvious"}
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SwapRetryHintTests(unittest.TestCase):
+    def _cond(self):
+        return index._read_conditions({"ingredients": "tofu, egg", "locale": "en", "servings": 2, "cookMinutes": 20})
+
+    def test_retry_variant_adds_a_dish_style_hint(self):
+        c = self._cond()
+        base = index._build_swap_prompt(c, "lunch", ["Tofu Stir-Fry"], "en", 1)
+        retry = index._build_swap_prompt(c, "lunch", ["Tofu Stir-Fry"], "en", 2)
+        hints = index._PLAN_TEXT["en"]["hints"]
+        self.assertNotIn("Dish style suggestion", base)
+        self.assertIn("Dish style suggestion", retry)
+        if hints:
+            self.assertTrue(any(h in retry for h in hints))
