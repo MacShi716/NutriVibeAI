@@ -111,7 +111,7 @@ export default function CookDone({
           aria-modal="true"
           aria-labelledby="cook-done-title"
         >
-          <div className="nv-card nv-card--compact w-full max-w-md p-5" data-testid="cook-done-preview">
+          <div className="nv-card nv-card--compact max-h-full w-full max-w-md overflow-y-auto p-5" data-testid="cook-done-preview">
             <h2 id="cook-done-title" className="text-base font-bold text-gray-900">
               {t.cook.title}
             </h2>
