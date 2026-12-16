@@ -51,7 +51,7 @@ export default function CookDone({
     if (conditions && used.length > 0) {
       storage.saveConditions({ ...conditions, ingredients: removeFromIngredientField(conditions.ingredients, used) });
     }
-    setNote(format(t.cook.deducted, { n: effective.length }));
+    setNote(effective.length > 0 ? format(t.cook.deducted, { n: effective.length }) : t.cook.recordedOnly);
     onClose();
     changed();
     trackEvent({ type: "cook", recipeId: recipe.id || recipe.title });
@@ -163,7 +163,6 @@ export default function CookDone({
               <button
                 type="button"
                 onClick={apply}
-                disabled={effective.length === 0}
                 data-testid="cook-done-confirm"
                 className="nv-btn flex-1 rounded-lg bg-brand-600 px-3 py-2 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-50"
               >

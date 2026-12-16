@@ -6,6 +6,7 @@ import { useUi } from "@/components/UiProvider";
 import { achievementCopy, format, levelTitle, missionTitle } from "@/i18n/text";
 import {
   ACHIEVEMENTS,
+  dexEntries,
   getGameState,
   levelForXp,
   MAX_LEVEL,
@@ -45,8 +46,8 @@ export default function GamePage() {
 
   const missions = useMemo(() => todaysMissions(), []);
   const collected = useMemo(
-    () => (state ? Object.entries(state.ingredients).sort((a, b) => b[1] - a[1]) : []),
-    [state]
+    () => (state ? dexEntries(state.ingredients, locale) : []),
+    [state, locale]
   );
 
   if (!state) return null;

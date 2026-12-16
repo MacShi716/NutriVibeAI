@@ -776,6 +776,7 @@ export const ko = {
     confirm: "빼기 적용",
     cancel: "취소",
     deducted: "보유 식재료에서 {n}개 항목을 뺐습니다.",
+    recordedOnly: "요리 완료로 기록했습니다. 뺄 수량이 없어 보유 식재료는 그대로 둡니다.",
     undo: "되돌리기",
     undone: "되돌렸습니다."
   },

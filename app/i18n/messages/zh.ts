@@ -745,6 +745,7 @@ export const zh: Messages = {
     confirm: "确认扣减",
     cancel: "取消",
     deducted: "已从库存扣减 {n} 项。",
+    recordedOnly: "已记录做完。没有可扣的数量，库存保持不变。",
     undo: "撤销",
     undone: "已撤销。"
   },

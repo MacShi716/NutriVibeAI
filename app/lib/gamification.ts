@@ -4,6 +4,7 @@
 // ============================================================
 
 import { translateToKorean } from "./alias";
+import { localizeIngredientName } from "./ingredient-names";
 import { lookupNutrition } from "./nutrition";
 
 const KEY = "nutrivibe:game";
@@ -431,6 +432,16 @@ function yesterdayKey(): string {
 
 export function getGameState(): GameStats {
   return load();
+}
+
+/** Collected ingredients shown in the UI language; names that read the same are merged. */
+export function dexEntries(ingredients: Record<string, number>, locale: "ko" | "zh" | "en"): [string, number][] {
+  const merged = new Map<string, number>();
+  for (const [name, count] of Object.entries(ingredients)) {
+    const shown = localizeIngredientName(name, locale) || name;
+    merged.set(shown, (merged.get(shown) ?? 0) + count);
+  }
+  return Array.from(merged.entries()).sort((a, b) => b[1] - a[1]);
 }
 
 /** 식재료 도감에 사용자가 입력한 식재료를 기록한다 */
