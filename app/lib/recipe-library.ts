@@ -3,6 +3,7 @@ import { parseLocale } from "../i18n/locale";
 import enSource from "../data/recipes/en.json";
 import zhSource from "../data/recipes/zh.json";
 import { translateToKorean } from "./alias";
+import { cleanIngredientName } from "./ingredient-names";
 import { mockRecipes } from "./mock";
 import { estimateNutrition } from "./nutrition";
 import { saneRecipePortion } from "./portion";
@@ -82,7 +83,12 @@ function unitWord(raw: string): string {
  */
 export function tidyLibraryIngredient(item: LibraryIngredient): LibraryIngredient {
   // Only the English cookbook lines need this; Chinese and Korean names are left as they are.
-  if (/[\u3400-\u9fff\uac00-\ud7a3]/.test(item.name)) return item;
+  if (/[\u3400-\u9fff\uac00-\ud7a3]/.test(item.name)) {
+    // A few Chinese lines kept cut sizes or two items in one name ("2cm 两段葱段", "两片姜片，葱花").
+    if (!/\d|两|各|[，,]/.test(item.name)) return item;
+    const parts = Array.from(new Set(item.name.split(/[，,、]/).map(cleanIngredientName).filter(Boolean)));
+    return parts.length > 0 ? { name: parts.join("、"), amount: item.amount } : item;
+  }
   const original = item.name.replace(/\s+/g, " ").trim();
   let name = original;
   let amount = (item.amount ?? "").trim();
