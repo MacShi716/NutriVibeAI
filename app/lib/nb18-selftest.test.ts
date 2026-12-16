@@ -8,6 +8,7 @@ import { syncPantry } from "./pantry";
 import { splitIngredients } from "./shopping";
 import { dexEntries } from "./gamification";
 import { EMPTY_CONDITIONS } from "./conditions";
+import { templatesFor, tidyLibraryIngredient, toRecipe } from "./recipe-library";
 
 process.env.NEXT_PUBLIC_RELAY_URL = "https://relay.test/api";
 process.env.NEXT_PUBLIC_STATIC_HOST = "true";
@@ -104,5 +105,25 @@ describe("busy relay retry", () => {
     assert.equal(api.isRetryableStatus(400), false);
     assert.equal(api.hasTimeForRetry(0, 110_000, 10_000), true);
     assert.equal(api.hasTimeForRetry(0, 110_000, 60_000), false);
+  });
+});
+
+describe("built-in English recipe ingredient names", () => {
+  it("moves cookbook units and notes out of the name", () => {
+    assert.deepEqual(tidyLibraryIngredient({ name: "C (4 oz) lean pork, thinly sliced", amount: "1" }), { name: "lean pork", amount: "1 cup" });
+    assert.deepEqual(tidyLibraryIngredient({ name: "3½ C precooked mung beans (from 1¾ C dried beans)", amount: "to taste" }), { name: "precooked mung beans", amount: "3½ cups" });
+    assert.deepEqual(tidyLibraryIngredient({ name: "C water", amount: "4" }), { name: "water", amount: "4 cups" });
+    assert.deepEqual(tidyLibraryIngredient({ name: "fresh garlic, crushed (or 1 Tbsp minced)", amount: "2 cloves" }), { name: "fresh garlic", amount: "2 cloves" });
+  });
+
+  it("leaves Chinese library items alone and leaves no unit fragments in English recipes", () => {
+    for (const t of templatesFor("zh")) for (const i of t.ingredients) assert.equal(tidyLibraryIngredient(i), i);
+    const cond = { ...EMPTY_CONDITIONS, ingredients: "beef", locale: "en" as const };
+    templatesFor("en").forEach((t, i) => {
+      for (const ing of toRecipe(t, cond, i).ingredients) {
+        assert.doesNotMatch(ing.name, /^(C|Tbsp|tsp)\b|[()]|^[½¼¾⅓⅔⅛]/, ing.name);
+        assert.ok(ing.name.trim().length > 0);
+      }
+    });
   });
 });

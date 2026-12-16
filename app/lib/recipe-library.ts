@@ -62,6 +62,58 @@ function scaleAmount(amount: string, servings: number, base = 2): string {
   });
 }
 
+const LEAD_QTY = /^(\d+(?:[./]\d+)?\s*[½¼¾⅓⅔⅛]?|[½¼¾⅓⅔⅛])\s*/;
+const EN_UNIT = /^(C|cups?|Tbsp|tbsp|tablespoons?|tsp|teaspoons?|lbs?|oz|ounces?)\b\.?\s*/;
+const PREP_WORD = /^(chopped|sliced|diced|crushed|minced|sifted|packed|mashed|shredded|grated|cooked|canned|frozen|drained)\s+/i;
+
+function unitWord(raw: string): string {
+  if (/^c$|^cups?$/i.test(raw)) return "cup";
+  if (/^tbsp$|^tablespoons?$/i.test(raw)) return "tbsp";
+  if (/^tsp$|^teaspoons?$/i.test(raw)) return "tsp";
+  if (/^lbs?$/i.test(raw)) return "lb";
+  return "oz";
+}
+
+/**
+ * Built-in English recipes come from public cookbooks whose ingredient lines kept units and notes
+ * in the name ("C (4 oz) lean pork, thinly sliced"). Show a plain item name and move the unit
+ * into the amount, so the recipe card and the shopping list read cleanly. Matching still uses
+ * the template data as it is.
+ */
+export function tidyLibraryIngredient(item: LibraryIngredient): LibraryIngredient {
+  // Only the English cookbook lines need this; Chinese and Korean names are left as they are.
+  if (/[\u3400-\u9fff\uac00-\ud7a3]/.test(item.name)) return item;
+  const original = item.name.replace(/\s+/g, " ").trim();
+  let name = original;
+  let amount = (item.amount ?? "").trim();
+  const q = name.match(LEAD_QTY);
+  const afterQty = q ? name.slice(q[0].length) : name;
+  const u = afterQty.match(EN_UNIT);
+  if (u) {
+    const unit = unitWord(u[1]);
+    name = afterQty.slice(u[0].length);
+    if (q) amount = q[1].replace(/\s+/g, "") + " " + unit;
+    else if (/^\d+(?:[./]\d+)?$/.test(amount)) amount = amount + " " + unit;
+    if (unit === "cup" && /^\d+[½¼¾⅓⅔⅛]?\s/.test(amount) && (parseFloat(amount) > 1 || /^\d+[½¼¾⅓⅔⅛]/.test(amount))) {
+      amount = amount.replace(/ cup$/, " cups");
+    }
+  } else if (q && afterQty.trim()) {
+    // "½ cantaloupe": a bare count in the name becomes the amount when none was given.
+    name = afterQty;
+    if (!amount || /^to taste$/i.test(amount)) amount = q[1].replace(/\s+/g, "");
+  }
+  let prev = "";
+  while (prev !== name) {
+    prev = name;
+    name = name.replace(/\s*[([][^)\]]*[)\]]/g, "").trim();
+  }
+  name = name.replace(/[()[\]]/g, "").split(",")[0].trim();
+  while (PREP_WORD.test(name)) name = name.replace(PREP_WORD, "");
+  name = name.trim().replace(/[.;:]+$/, "");
+  if (!name) return item;
+  return name === original && amount === item.amount ? item : { name, amount };
+}
+
 export function toRecipe(template: LibraryRecipe, c: UserConditions, index: number): Recipe {
   const servings = c.servings > 0 ? c.servings : 2;
   const limit = c.cookMinutes > 0 ? c.cookMinutes : 20;
@@ -69,7 +121,7 @@ export function toRecipe(template: LibraryRecipe, c: UserConditions, index: numb
     id: `${template.id}-${Date.now()}-${index}`,
     title: template.title,
     description: template.description,
-    ingredients: template.ingredients.map((item) => ({
+    ingredients: template.ingredients.map(tidyLibraryIngredient).map((item) => ({
       name: item.name,
       amount: scaleAmount(item.amount, servings),
     })),
@@ -168,6 +220,6 @@ export function randomLibraryPreview(
     title: picked.title,
     desc: picked.description,
     cookMinutes: picked.cookMinutes,
-    ingredients: picked.ingredients.map((item) => `${item.name} ${scaleAmount(item.amount, servings)}`),
+    ingredients: picked.ingredients.map(tidyLibraryIngredient).map((item) => `${item.name} ${scaleAmount(item.amount, servings)}`),
   };
 }
