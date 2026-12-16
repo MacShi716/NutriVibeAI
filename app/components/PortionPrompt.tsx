@@ -61,7 +61,7 @@ export default function PortionPrompt({
       aria-labelledby="portion-prompt-title"
       data-testid="portion-prompt"
     >
-      <div className="nv-card nv-card--compact w-full max-w-md p-5">
+      <div className="nv-card nv-card--compact max-h-full w-full max-w-md overflow-y-auto p-5">
         <h2 id="portion-prompt-title" className="text-base font-bold text-gray-900">
           {t.portion.title}
         </h2>
