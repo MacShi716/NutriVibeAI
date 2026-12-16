@@ -12,6 +12,7 @@ import { isValidServings, SERVINGS_MIN, SERVINGS_MAX } from "@/lib/limits";
 import { collectIngredients, trackEvent } from "@/lib/gamification";
 import { listExpiringNames, PANTRY_EVENT, syncPantry } from "@/lib/pantry";
 import { splitIngredients } from "@/lib/shopping";
+import { addToIngredientField, matchInIngredientField } from "@/lib/inventory";
 import DailyNutrition from "@/components/DailyNutrition";
 import IntakeCard from "@/components/IntakeCard";
 import DiningCodeCard from "@/components/DiningCodeCard";
@@ -139,10 +140,12 @@ export default function HomePage() {
     ).filter((item) => item.name);
     if (rows.length === 0) return;
     setForm((prev) => {
-      const merged = Array.from(new Set([...splitIngredients(prev.ingredients), ...rows.map((row) => row.name)]));
+      // A synonym of an owned item (e.g. "西红柿" when "番茄" is listed) is not added twice.
+      const field = addToIngredientField(prev.ingredients, rows.map((row) => row.name));
+      const merged = splitIngredients(field);
       const amounts: Record<string, string> = {};
       for (const row of rows) {
-        if (row.amount) amounts[row.name] = row.amount;
+        if (row.amount) amounts[matchInIngredientField(field, row.name) ?? row.name] = row.amount;
       }
       if (Object.keys(amounts).length > 0) rememberAmounts(merged, amounts);
       return { ...prev, ingredients: merged.join(", ") };

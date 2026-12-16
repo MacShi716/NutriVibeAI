@@ -18,6 +18,18 @@ function optionalGoal(
   return { ok: true, value: Math.round(n) };
 }
 
+/** Empty form used before anything is saved. */
+export const EMPTY_CONDITIONS: UserConditions = {
+  ingredients: "",
+  preferences: "",
+  restrictions: "",
+  servings: 2,
+  cookMinutes: 20,
+  goalCalories: null,
+  goalProtein: null,
+  prioritizeExpiring: false,
+};
+
 export function parseConditions(
   body: unknown
 ): { ok: true; data: UserConditions; expiringIngredients: string[] } | { ok: false; error: string } {

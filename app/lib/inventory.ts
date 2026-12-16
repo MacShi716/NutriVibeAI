@@ -1,4 +1,4 @@
-import { sameIngredient, splitIngredientNames } from "./ingredient-names";
+import { canonicalIngredient, sameIngredient, splitIngredientNames } from "./ingredient-names";
 import type { PantryItem, Recipe } from "./types";
 import type { ShoppingItem } from "./shopping";
 
@@ -106,6 +106,36 @@ export function removeFromIngredientField(field: string, names: string[]): strin
     .map((s) => s.trim())
     .filter((s) => s && !names.some((n) => sameIngredient(n, s)))
     .join(", ");
+}
+
+/**
+ * Append names to the comma-separated owned-ingredients field, skipping names already there
+ * (same canonical item, e.g. "西红柿" next to "番茄"). The pantry follows this field, so items
+ * that enter the pantry from elsewhere (shopping list, photo) must be added here too.
+ */
+export function addToIngredientField(field: string, names: string[]): string {
+  const out = field
+    .split(/[,，、\n]/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  for (const raw of names) {
+    const name = raw.trim();
+    if (!name) continue;
+    const key = canonicalIngredient(name);
+    if (out.some((have) => have === name || (key && canonicalIngredient(have) === key))) continue;
+    out.push(name);
+  }
+  return out.join(", ");
+}
+
+/** The existing field entry that is the same item as name, if any. */
+export function matchInIngredientField(field: string, name: string): string | null {
+  const key = canonicalIngredient(name);
+  const hit = field
+    .split(/[,，、\n]/)
+    .map((s) => s.trim())
+    .find((have) => have && (have === name.trim() || (key && canonicalIngredient(have) === key)));
+  return hit ?? null;
 }
 
 /** Add bought shopping items to the pantry: same item adds up when units match, otherwise a new row. */

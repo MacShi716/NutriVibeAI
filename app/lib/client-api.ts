@@ -79,6 +79,23 @@ function isGenericError(message: string): boolean {
   return GENERIC_RELAY_ERRORS.has(trimmed) || trimmed.length === 0;
 }
 
+/** Pause before the single retry of a busy relay answer. */
+export const RELAY_RETRY_DELAY_MS = 1_200;
+
+export function isRetryableStatus(status: number): boolean {
+  return status === 429 || status === 502 || status === 503;
+}
+
+/** Retry only when at least half of the request budget is still left. */
+export function hasTimeForRetry(startedAt: number, timeoutMs: number | undefined, now: number = Date.now()): boolean {
+  if (!timeoutMs) return true;
+  return now - startedAt + RELAY_RETRY_DELAY_MS < timeoutMs / 2;
+}
+
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 /**
  * 중계 또는 같은 출처 API로 JSON을 보낸다.
  * GitHub Pages에는 /api 가 없으므로 중계 주소가 있을 때만 원격 호출한다.
@@ -93,13 +110,21 @@ async function postJson<T>(
   if (!url) return { ok: false, failure: { kind: "unavailable" } };
   const controller = typeof AbortController === "undefined" ? null : new AbortController();
   const timer = controller && timeoutMs ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  const started = Date.now();
   try {
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-      signal: controller?.signal,
-    });
+    const send = () =>
+      fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+        signal: controller?.signal,
+      });
+    let res = await send();
+    // A busy relay (429/502/503) often answers on the next try; retry once while time is left.
+    if (isRetryableStatus(res.status) && hasTimeForRetry(started, timeoutMs)) {
+      await wait(RELAY_RETRY_DELAY_MS);
+      res = await send();
+    }
     const type = (res.headers.get("content-type") ?? "").toLowerCase();
     if (!type.includes("json")) return { ok: false, failure: { kind: "unavailable" } };
     let data: unknown;
@@ -379,17 +404,19 @@ export async function requestVision(
       if (!file) return { ok: false, error: "이미지 파일을 선택해 주세요." };
       const image = await fileAsDataUrl(file);
       if (!image) return { ok: false, error: "이미지 파일을 선택해 주세요." };
-      res = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          task: "vision",
-          image,
-          mimeType: file.type,
-          restrictions,
-          locale: readStoredLocale(),
-        }),
+      const payload = JSON.stringify({
+        task: "vision",
+        image,
+        mimeType: file.type,
+        restrictions,
+        locale: readStoredLocale(),
       });
+      const send = () => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: payload });
+      res = await send();
+      if (isRetryableStatus(res.status)) {
+        await wait(RELAY_RETRY_DELAY_MS);
+        res = await send();
+      }
     } else {
       res = await fetch(url, { method: "POST", body });
     }

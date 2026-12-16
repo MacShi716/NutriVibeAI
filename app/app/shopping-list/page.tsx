@@ -19,7 +19,8 @@ import {
   type ShoppingItem,
 } from "@/lib/shopping";
 import { storage } from "@/lib/storage";
-import { addBoughtToPantry } from "@/lib/inventory";
+import { addBoughtToPantry, addToIngredientField } from "@/lib/inventory";
+import { EMPTY_CONDITIONS } from "@/lib/conditions";
 import { PANTRY_EVENT } from "@/lib/pantry";
 import { todayKey } from "@/lib/dates";
 import type { PantryItem } from "@/lib/types";
@@ -116,6 +117,13 @@ export default function ShoppingListPage() {
     if (bought.length === 0) return;
     const nextPantry = addBoughtToPantry(storage.getPantry(), bought, todayKey(), locale);
     storage.savePantry(nextPantry);
+    // The home pantry editor keeps only names in the owned-ingredients field, so add them there
+    // too; otherwise the moved items disappear the next time the home page opens.
+    const conditions = storage.getConditions() ?? EMPTY_CONDITIONS;
+    storage.saveConditions({
+      ...conditions,
+      ingredients: addToIngredientField(conditions.ingredients, nextPantry.map((p) => p.name)),
+    });
     window.dispatchEvent(new Event(PANTRY_EVENT));
     const next = items.filter((i) => !i.checked);
     setItems(next);

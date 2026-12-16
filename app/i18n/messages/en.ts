@@ -754,6 +754,7 @@ export const en: Messages = {
     confirm: "Take out",
     cancel: "Cancel",
     deducted: "Took {n} items out of the pantry.",
+    recordedOnly: "Marked as cooked. No amounts to take out, so the pantry is unchanged.",
     undo: "Undo",
     undone: "Undone."
   },
