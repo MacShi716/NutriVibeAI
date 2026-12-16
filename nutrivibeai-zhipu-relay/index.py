@@ -668,7 +668,7 @@ def _language_ok(recipe, locale):
     return _HANGUL.search(text) is None and (locale == "zh" or _HAN.search(text) is None)
 
 
-def _ask(locale, prompt, max_tokens, timeout):
+def _ask(locale, prompt, max_tokens, timeout, temperature=0.7):
     """One short model call. Returns (text, error, reason); reason is a status code or kind only."""
     _detail.value = ""
     text, err = _chat(
@@ -678,7 +678,7 @@ def _ask(locale, prompt, max_tokens, timeout):
         ],
         _text_models(),
         max_tokens=max_tokens,
-        temperature=0.7,
+        temperature=temperature,
         timeout=timeout,
         retry_on_timeout=False,
     )
@@ -910,6 +910,9 @@ def _build_swap_prompt(c, slot, avoid, locale="ko", variant=0):
     lines.extend(pt["rules"][:1] + pt["rules"][2:])
     if variant:
         lines.append(pt["swap_alt"])
+    if variant >= 2:
+        # Retry rounds after a repeat: steer to a random dish style so the model stops landing on the same dish.
+        lines.append(pt["hint"].format(random.choice(pt["hints"])))
     lines.append(pt["swap_schema"])
     return "\n".join(lines)
 
@@ -1084,7 +1087,8 @@ def _release_pool(pool):
 
 def _swap_call(conditions, slot, avoid, locale, variant, wait):
     """One short one-dish call. Returns (recipe, error, reason, repeated_titles)."""
-    text, err, why = _ask(locale, _build_swap_prompt(conditions, slot, avoid, locale, variant), SWAP_MAX_TOKENS, wait)
+    temperature = 0.7 if variant < 2 else 0.95
+    text, err, why = _ask(locale, _build_swap_prompt(conditions, slot, avoid, locale, variant), SWAP_MAX_TOKENS, wait, temperature)
     if err:
         return None, err, why, []
     taken = {_title_key(a) for a in avoid}
@@ -1111,7 +1115,8 @@ def _swap_with_deadline(conditions, slot, avoid, locale):
         pool = concurrent.futures.ThreadPoolExecutor(max_workers=count)
         try:
             # Later rounds ask for the "less obvious dish" variant, which repeats the plan less often.
-            variants = list(range(count)) if round_no == 0 else [1]
+            # From round 2 on, add a random dish-style hint and a higher temperature.
+            variants = list(range(count)) if round_no == 0 else [1 + round_no]
             futures = [pool.submit(_swap_call, conditions, slot, list(avoid), locale, v, wait) for v in variants]
             try:
                 for future in concurrent.futures.as_completed(futures, timeout=wait + 2):
