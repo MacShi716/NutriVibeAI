@@ -116,8 +116,11 @@ describe("built-in English recipe ingredient names", () => {
     assert.deepEqual(tidyLibraryIngredient({ name: "fresh garlic, crushed (or 1 Tbsp minced)", amount: "2 cloves" }), { name: "fresh garlic", amount: "2 cloves" });
   });
 
-  it("leaves Chinese library items alone and leaves no unit fragments in English recipes", () => {
-    for (const t of templatesFor("zh")) for (const i of t.ingredients) assert.equal(tidyLibraryIngredient(i), i);
+  it("tidies the few messy Chinese lines and leaves no unit fragments in English recipes", () => {
+    assert.deepEqual(tidyLibraryIngredient({ name: "2cm 两段葱段", amount: "适量" }), { name: "葱", amount: "适量" });
+    assert.deepEqual(tidyLibraryIngredient({ name: "两片姜片，葱花", amount: "适量" }), { name: "姜、葱", amount: "适量" });
+    const plain = { name: "牛腩", amount: "500g" };
+    assert.equal(tidyLibraryIngredient(plain), plain);
     const cond = { ...EMPTY_CONDITIONS, ingredients: "beef", locale: "en" as const };
     templatesFor("en").forEach((t, i) => {
       for (const ing of toRecipe(t, cond, i).ingredients) {
